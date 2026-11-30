@@ -1,6 +1,7 @@
 #pragma once
 
 #include "duneanasel/common/RecoTools.h"
+#include "duneanasel/common/Selection.h"
 #include "duneanasel/common/pdg.h"
 
 #include "duneanasel/nd/ndlar/Geometry.h"
@@ -13,8 +14,8 @@ namespace sel::beam::ndlar::numucc {
 
 constexpr bool kUseSPINE = true;
 
-template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
-inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
+// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool NonPrimaryNonMuonTracksContained(caf::SRInteraction const &ixn,
                                              double Containment_Crop_cm = 5.0) {
 
   caf::SRVector3D min, max;
@@ -45,8 +46,8 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
              max, geo::ndlar::MakeUniformCrop(Containment_Crop_cm));
 }
 
-template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
-inline bool PrimaryMuonContained(T const &ixn,
+// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool PrimaryMuonContained(caf::SRInteraction const &ixn,
                                  double Containment_Crop_cm = 5.0) {
 
   auto prim_muon = ana::GetFirstPrimaryWithPDG<kUseSPINE>(
@@ -78,26 +79,44 @@ inline bool PrimaryMuonContained(T const &ixn,
          NDLArAABB.CroppedContains(max, no_z_hi_crop);
 }
 
-template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
-inline Sample Apply0PiSelection(T const &ixn) {
-  if (!Is1MuWithVtxInFV(ixn)) {
-    return kRejected;
-  }
-  if (ana::CountShowers<kUseSPINE>(ixn, ana::kAllParticles)) {
-    return kRejected;
-  }
-  if (ana::CountPrimariesWithPDG<kUseSPINE>(
-          ixn, {ana::pdg::kPiPlus, ana::pdg::kPiMinus})) {
-    return kRejected;
-  }
-  if (!NonPrimaryNonMuonTracksContained(ixn)) {
-    return kRejected;
-  }
-  if (!PrimaryMuonContained(ixn)) {
-    return kRejected;
-  }
+ana::Selection CC0Pi{
+    "NDLAr CCNuMu 0Pi",
+    {ana::Selection::NamedCut("Reconstructed vertex in FV", VtxInCombinedFV,
+                              {
+                                  {"NDLAr Crop X Hi [cm]", kNDLAr_Crop_X_Hi_cm},
+                                  {"NDLAr Crop X Lo [cm]", kNDLAr_Crop_X_Lo_cm},
+                                  {"NDLAr Crop Y Hi [cm]", kNDLAr_Crop_Y_Hi_cm},
+                                  {"NDLAr Crop Y Lo [cm]", kNDLAr_Crop_Y_Lo_cm},
+                                  {"NDLAr Crop Z Hi [cm]", kNDLAr_Crop_Z_Hi_cm},
+                                  {"NDLAr Crop Z Lo [cm]", kNDLAr_Crop_Z_Lo_cm},
+                                  {"TPC Crop [cm]", kTPC_Crop_cm},
+                              }),
+     ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
+                              HasOneRecoPrimaryMuon),
+     ana::Selection::NamedCut(
+         "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
+         {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
 
-  return k0Pi;
+     ana::Selection::NamedCut("Has no reconstructed showers",
+                              [](caf::SRInteraction const &ixn) {
+                                return !ana::CountShowers<kUseSPINE>(
+                                    ixn, ana::kAllParticles);
+                              }),
+     ana::Selection::NamedCut("Has no reconstructed charged pions",
+                              [](caf::SRInteraction const &ixn) {
+                                return !ana::CountPrimariesWithPDG<kUseSPINE>(
+                                    ixn,
+                                    {ana::pdg::kPiPlus, ana::pdg::kPiMinus});
+                              }),
+     ana::Selection::NamedCut("Non primary muon tracks contained",
+                              NonPrimaryNonMuonTracksContained,
+                              {"Containment Crop [cm]", 5.0}),
+     ana::Selection::NamedCut("primary muon contained", PrimaryMuonContained,
+                              {"Containment Crop [cm]", 5.0})}};
+
+// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline Sample Apply0PiSelection(caf::SRInteraction const &ixn) {
+  return CC0Pi(ixn) ? k0Pi : kRejected;
 }
 
 } // namespace sel::beam::ndlar::numucc
