@@ -8,13 +8,14 @@
 
 #include "duneanasel/nd/ndlar/numucc/Common.h"
 
+#include "duneanasel/nd/ndlar/numucc/0pi/Merge.h"
+
 #include <limits>
 
 namespace sel::beam::ndlar::numucc {
 
 constexpr bool kUseSPINE = true;
 
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool NonPrimaryNonMuonTracksContained(caf::SRInteraction const &ixn,
                                              double Containment_Crop_cm = 5.0) {
 
@@ -46,7 +47,6 @@ inline bool NonPrimaryNonMuonTracksContained(caf::SRInteraction const &ixn,
              max, geo::ndlar::MakeUniformCrop(Containment_Crop_cm));
 }
 
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool PrimaryMuonContained(caf::SRInteraction const &ixn,
                                  double Containment_Crop_cm = 5.0) {
 
@@ -79,6 +79,32 @@ inline bool PrimaryMuonContained(caf::SRInteraction const &ixn,
          NDLArAABB.CroppedContains(max, no_z_hi_crop);
 }
 
+ana::Selection FreddiesCC0Pi{
+    "NDLAr CCNuMu 0Pi (Freddie's)",
+    {ana::Selection::NamedCut("NoShowersInteractions",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::NoShowersInteractions(&ixn);
+                              }),
+     ana::Selection::NamedCut("IsInNDLArFiducialVolume",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::IsInNDLArFiducialVolume(&ixn);
+                              }),
+     ana::Selection::NamedCut("ExactlyOnePrimaryMuon",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::ExactlyOnePrimaryMuon(&ixn);
+                              }),
+     ana::Selection::NamedCut("PrimMuMinTrackLength",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::PrimMuMinTrackLength(&ixn);
+                              }),
+     ana::Selection::NamedCut(
+         "ProducesZeroPions",
+         [](caf::SRInteraction const &ixn) { return ana::numucc0pi::ProducesZeroPions(&ixn); }),
+     ana::Selection::NamedCut("Nu_muCCContained",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::Nu_muCCContained(&ixn);
+                              })}};
+
 ana::Selection CC0Pi{
     "NDLAr CCNuMu 0Pi",
     {ana::Selection::NamedCut("Reconstructed vertex in FV", VtxInCombinedFV,
@@ -95,7 +121,7 @@ ana::Selection CC0Pi{
                               HasOneRecoPrimaryMuon),
      ana::Selection::NamedCut(
          "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
-         {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
+         {"Muon Minimum Track Length [cm]", 18.0}),
 
      ana::Selection::NamedCut("Has no reconstructed showers",
                               [](caf::SRInteraction const &ixn) {
@@ -114,7 +140,6 @@ ana::Selection CC0Pi{
      ana::Selection::NamedCut("primary muon contained", PrimaryMuonContained,
                               {"Containment Crop [cm]", 5.0})}};
 
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline Sample Apply0PiSelection(caf::SRInteraction const &ixn) {
   return CC0Pi(ixn) ? k0Pi : kRejected;
 }

@@ -8,32 +8,53 @@
 
 #include "duneanasel/nd/ndlar/numucc/Common.h"
 
+#include "duneanasel/nd/ndlar/numucc/inc/Merge.h"
+
 namespace sel::beam::ndlar::numucc {
 
 constexpr double kGeomContMargin_cm = 5.;
 constexpr double kWallMargin_cm = 5.;
 
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool SPINEContained(caf::SRInteraction const &ixn,
                            double const &wall_margin_cm = kWallMargin_cm) {
   for (auto const &part : ixn.part.dlp) {
-    if (part.primary != 1) {
+    if (!part.primary) {
       continue;
     }
     if (ana::IsPrimaryWithPDG(part, {ana::pdg::kMuon, ana::pdg::kAMuon})) {
-      if (part.contained != 1 &&
-          !(PartcleStartContained(part, wall_margin_cm) &&
-            PartcleEscapesDownstream(part, 0))) {
-        return false;
+      bool contained_start_escapes_downstream =
+          PartcleStartContained(part, wall_margin_cm) &&
+          PartcleEscapesDownstream(part, 0);
+      if (part.contained || contained_start_escapes_downstream) {
+        continue; // select this muon
       }
+      return false;
     } else {
-      if (part.contained != 1) {
+      if (!part.contained) {
         return false;
       }
     }
   }
   return true;
 }
+
+ana::Selection EvasInclusive_SPINE{
+    "NDLAr CCNuMu Inclusive (SPINE containment)",
+    {
+        ana::Selection::NamedCut(
+            "VtxInCombinedFV",
+            sel::beam::ndlar::numuCC::VtxInCombinedFV<caf::SRInteraction>),
+        ana::Selection::NamedCut(
+            "ExactlyOnePrimaryMuon",
+            sel::beam::ndlar::numuCC::ExactlyOnePrimaryMuon<
+                caf::SRInteraction>),
+        ana::Selection::NamedCut(
+            "MuonLengthCut",
+            sel::beam::ndlar::numuCC::MuonLengthCut<caf::SRInteraction>),
+        ana::Selection::NamedCut(
+            "SPINEContained",
+            sel::beam::ndlar::numuCC::SPINEContained<caf::SRInteraction>),
+    }};
 
 ana::Selection Inclusive_SPINE{
     "NDLAr CCNuMu Inclusive (SPINE containment)",
@@ -52,23 +73,18 @@ ana::Selection Inclusive_SPINE{
      ana::Selection::NamedCut(
          "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
          {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
-     {"SPINE contained",
-      SPINEContained,
-      {"Wall margin [cm]", kWallMargin_cm}}}};
+     ana::Selection::NamedCut("SPINE contained", SPINEContained,
+                              {"Wall margin [cm]", kWallMargin_cm})}};
 
-// selection using SPINE containment
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline Sample ApplyInclusiveSelectionV1_SPINE(caf::SRInteraction const &ixn) {
   return Inclusive_SPINE(ixn) ? kInclusive : kRejected;
 }
 
 inline double DistanceToOuterWall(caf::SRVector3D const &xyz) {
-  static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
+  static auto const NDLArAABB = ::geo::ndlar::GetNDLArAABB();
   return NDLArAABB.DistanceToClosestAAWall(xyz);
 }
 
-// preliminary geomatrical containment
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool GeomContained(caf::SRInteraction const &ixn,
                           std::vector<double> const &margins = {
                               kWallMargin_cm, kGeomContMargin_cm}) {
@@ -110,13 +126,11 @@ ana::Selection Inclusive_Geom{
      ana::Selection::NamedCut(
          "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
          {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
-     {"Geom contained",
-      GeomContained,
-      {{"Wall margin [cm]", kWallMargin_cm},
-       {"Geom Containment Margin [cm]", kGeomContMargin_cm}}}}};
+     ana::Selection::NamedCut(
+         "Geom contained", GeomContained,
+         {{"Wall margin [cm]", kWallMargin_cm},
+          {"Geom Containment Margin [cm]", kGeomContMargin_cm}})}};
 
-// selection using distance to wall (geometry) containment
-// template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline Sample ApplyInclusiveSelectionV1_Geom(caf::SRInteraction const &ixn) {
   return Inclusive_Geom(ixn) ? kInclusive : kRejected;
 }

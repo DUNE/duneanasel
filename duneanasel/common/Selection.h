@@ -3,6 +3,7 @@
 #include "duneanaobj/StandardRecord/SRInteraction.h"
 
 #include <functional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -37,8 +38,8 @@ struct Selection {
                  c,
              std::vector<std::pair<std::string, double>> const &iv)
         : name(n), cut(c), init_pvals(iv), pvals(iv.size(), 0) {
-      for (auto const &v : iv) {
-        pvals.push_back(v.second);
+      for (size_t i = 0; i < iv.size(); ++i) {
+        pvals[i] = iv[i].second;
       }
     }
 
@@ -84,16 +85,16 @@ struct Selection {
   ///   has a primary muon track, because an earlier cut checked that.
   int CutFailBits(caf::SRInteraction const &ixn) const {
     int fail_bits = 0;
-    for (int c_i = (cuts.size() - 1); c_i >= 0; ++c_i) {
-      auto const &c = cuts[c_i];
-      fail_bits += (c(ixn) << c_i);
+    for (int c_i = (cuts.size() - 1); c_i >= 0; --c_i) {
+      fail_bits <<= 1;
+      fail_bits += !cuts[c_i](ixn);
     }
     return fail_bits;
   }
 
   bool PassesSelection(caf::SRInteraction const &ixn) const {
     for (int c_i = 0; c_i < cuts.size(); ++c_i) {
-      if(!cuts[c_i](ixn)){
+      if (!cuts[c_i](ixn)) {
         return false;
       }
     }
@@ -102,6 +103,25 @@ struct Selection {
 
   bool operator()(caf::SRInteraction const &ixn) const {
     return PassesSelection(ixn);
+  }
+
+  std::string CutReport(caf::SRInteraction const &ixn) const {
+    int bits = CutFailBits(ixn);
+    std::stringstream ss;
+    ss << "Selection: " << name << std::endl;
+    for (int c_i = 0; c_i < cuts.size(); ++c_i) {
+      auto const &cut = cuts[c_i];
+      ss << "  " << ((bits & (1 << c_i)) ? "-" : "+") << " " << cut.name << "(";
+      for (int p_i = 0; p_i < cut.init_pvals.size(); ++p_i) {
+        ss << cut.init_pvals[p_i].first << "=" << cut.pvals[p_i];
+        if (p_i + 1 != cut.init_pvals.size()) {
+          ss << ", ";
+        }
+      }
+      ss << ")" << std::endl;
+    }
+    ss << "  cutfailmask: " << bits << std::endl;
+    return ss.str();
   }
 };
 } // namespace ana
