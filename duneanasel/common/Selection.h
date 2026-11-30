@@ -77,6 +77,11 @@ struct Selection {
                              " for Selection: " + name);
   }
 
+  /// @details always runs all cuts, so they must not assume anything about
+  ///   about the event. If you want to run in order and short-circuit return
+  ///   on the first failed cut, use PassesSelection. This allows you to write
+  ///   'later' cuts that assume things without checking, e.g. that the event
+  ///   has a primary muon track, because an earlier cut checked that.
   int CutFailBits(caf::SRInteraction const &ixn) const {
     int fail_bits = 0;
     for (int c_i = (cuts.size() - 1); c_i >= 0; ++c_i) {
@@ -87,7 +92,12 @@ struct Selection {
   }
 
   bool PassesSelection(caf::SRInteraction const &ixn) const {
-    return !CutFailBits(ixn);
+    for (int c_i = 0; c_i < cuts.size(); ++c_i) {
+      if(!cuts[c_i](ixn)){
+        return false;
+      }
+    }
+    return true;
   }
 
   bool operator()(caf::SRInteraction const &ixn) const {
