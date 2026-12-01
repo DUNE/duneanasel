@@ -22,8 +22,8 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
 
   caf::SRVector3D min, max;
   // bounding box must include vertex
-  min = ixn.vtx;
-  max = ixn.vtx;
+  min = caf::SRVector3D{ixn.vtx.x, ixn.vtx.y, ixn.vtx.z};
+  max = caf::SRVector3D{ixn.vtx.x, ixn.vtx.y, ixn.vtx.z};
 
   for (const auto &part : ixn.part.dlp) {
     if ((part.primary != 1) || (std::abs(part.pdg) == 13) ||
@@ -31,14 +31,14 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
       continue;
     }
 
-    min.x = std::min({min.x, part.start.x, part.end.x});
-    max.x = std::max({max.x, part.start.x, part.end.x});
+    min.x = std::min({min.x, float(part.start.x), float(part.end.x)});
+    max.x = std::max({max.x, float(part.start.x), float(part.end.x)});
 
-    min.y = std::min({min.y, part.start.y, part.end.y});
-    max.y = std::max({max.y, part.start.y, part.end.y});
+    min.y = std::min({min.y, float(part.start.y), float(part.end.y)});
+    max.y = std::max({max.y, float(part.start.y), float(part.end.y)});
 
-    min.z = std::min({min.z, part.start.z, part.end.z});
-    max.z = std::max({max.z, part.start.z, part.end.z});
+    min.z = std::min({min.z, float(part.start.z), float(part.end.z)});
+    max.z = std::max({max.z, float(part.start.z), float(part.end.z)});
   }
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();

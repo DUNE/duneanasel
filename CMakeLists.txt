@@ -21,6 +21,7 @@ LIST(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake/Modules)
 
 option(duneanasel_build_examples "Whether to build examples" OFF)
 option(duneanasel_build_skimmers "Whether to build skimmers" ON)
+option(duneanasel_build_interface_tests "Whether to build interface_tests" ON)
 
 find_package(ROOT 6 REQUIRED)
 
@@ -52,6 +53,7 @@ endif()
 add_library(duneanasel_all INTERFACE)
 
 target_link_libraries(duneanasel_all INTERFACE duneanaobj::StandardRecord)
+SET(duneanasel_USE_SRPROXY ON)
 target_compile_definitions(duneanasel_all INTERFACE DUNEANASEL_VERSION=\"${PROJECT_VERSION}\" duneanasel_USE_SRPROXY)
 
 target_include_directories(duneanasel_all INTERFACE
@@ -71,4 +73,9 @@ endif()
 if(duneanasel_build_skimmers)
   add_subdirectory(duneanasel/skimmers)
   add_subdirectory(duneanasel/diagnostics)
+endif()
+
+
+if(duneanasel_build_interface_tests)
+  add_subdirectory(duneanasel/nd/ndlar/numucc/interface_tests)
 endif()

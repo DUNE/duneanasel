@@ -1,5 +1,7 @@
 #pragma once
 
+#include "duneanasel/common/type_traits.h"
+
 #include "Math/Point3D.h"
 
 #include <vector>
@@ -86,6 +88,12 @@ struct AABB {
   bool CroppedContains(caf::SRVector3D const &xyz, AABBCrop const &crop) const {
     return CroppedContains(xyz.x, xyz.y, xyz.z, crop);
   }
+
+#ifdef duneanasel_SRProxy_available
+  bool CroppedContains(caf::SRVector3DProxy const &xyz, AABBCrop const &crop) const {
+    return CroppedContains(xyz.x, xyz.y, xyz.z, crop);
+  }
+#endif
 
   bool Contains(double const &x, double const &y, double const &z) const {
     return ((x > min.x()) && (x <= max.x()) && (y > min.y()) &&
@@ -180,6 +188,24 @@ PointInCroppedLArVolume(caf::SRVector3D const &xyz, double const &x_high_crop,
                                          z_low_crop) &&
          PointInTPCCroppedVolume(xyz, TPC_crop, TPC_crop, TPC_crop);
 }
+
+#ifdef duneanasel_SRProxy_available
+
+/// %brief Checks if a point is inside the union of the cropped active and
+/// individual TPC volumes
+inline bool
+PointInCroppedLArVolume(caf::SRVector3DProxy const &xyz,
+                        double const &x_high_crop, double const &x_low_crop,
+                        double const &y_high_crop, double const &y_low_crop,
+                        double const &z_high_crop, double const &z_low_crop,
+                        double const &TPC_crop) {
+
+  return PointInCroppedLArVolume(caf::SRVector3D{xyz.x, xyz.y, xyz.z},
+                                 x_high_crop, x_low_crop, y_high_crop,
+                                 y_low_crop, z_high_crop, z_low_crop, TPC_crop);
+}
+
+#endif
 
 } // namespace ndlar
 } // namespace geo

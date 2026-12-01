@@ -77,6 +77,8 @@ int main(int argc, const char *argv[]) {
       ccinc_diags.ProcessReco(
           numucc::inc::sel_SPINE_containment.CutFailBits(ixn), tcat);
 
+      std::cout << numucc::inc::sel_SPINE_containment.CutReport(ixn) << std::endl;
+
       cc0pi_diags.ProcessReco(
           numucc::nopi::sel.CutFailBits(ixn),
           ana::numucc0pi::TruthInteractionChecker(tixn, ixndetfv));

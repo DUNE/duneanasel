@@ -196,7 +196,10 @@ inline auto GetFirstPrimaryWithPDG(T const &ixn, std::set<int> const &pdgs) {
       return &part;
     }
   }
-  return decltype(parts.data()){nullptr};
+  // excuse this nightmare, used to deduce SRRecoParticle or SRRecoParticleProxy
+  // based on whether T is a proxy and then make it a const pointer type
+  return std::add_pointer_t<std::add_const_t<
+      Proxyable_ot<caf::SRInteraction, T, caf::SRRecoParticle>>>{nullptr};
 }
 
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>

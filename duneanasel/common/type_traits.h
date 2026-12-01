@@ -22,3 +22,8 @@ template <typename SRTypeConstraint, typename T> struct Proxyable {
 
 template <typename SRType, typename T>
 using Proxyable_t = typename Proxyable<SRType, T>::type;
+
+template <typename SRType, typename T, typename SROType>
+using Proxyable_ot =
+    typename std::conditional_t<Proxyable<SRType, T>::is_type, SROType,
+                                typename caf::Proxy<SROType>>;

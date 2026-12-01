@@ -38,8 +38,8 @@ RecoPrimaryMuonTrackIsLongEnough(T const &ixn,
   return ana::ParticleLength_cm(*prim_muon) > min_track_length_cm;
 }
 
-inline bool PartcleStartContained(caf::SRRecoParticle const &part,
-                                  double uniform_crop_cm) {
+template <typename T, typename C = Proxyable_t<caf::SRRecoParticle, T>>
+inline bool PartcleStartContained(T const &part, double uniform_crop_cm) {
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
   static auto const wall_crop = geo::ndlar::MakeUniformCrop(uniform_crop_cm);
@@ -47,8 +47,8 @@ inline bool PartcleStartContained(caf::SRRecoParticle const &part,
   return NDLArAABB.CroppedContains(part.start, wall_crop);
 }
 
-inline bool PartcleEscapesDownstream(caf::SRRecoParticle const &p,
-                                     double uniform_crop_cm) {
+template <typename T, typename C = Proxyable_t<caf::SRRecoParticle, T>>
+inline bool PartcleEscapesDownstream(T const &part, double uniform_crop_cm) {
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
   // makes the end of the z box 1km downstream
@@ -56,7 +56,7 @@ inline bool PartcleEscapesDownstream(caf::SRRecoParticle const &p,
       geo::ndlar::AABBCrop{uniform_crop_cm, uniform_crop_cm, uniform_crop_cm,
                            uniform_crop_cm, uniform_crop_cm, -1E5};
 
-  return NDLArAABB.CroppedContains(p.end, no_z_hi_crop);
+  return NDLArAABB.CroppedContains(part.end, no_z_hi_crop);
 }
 
 } // namespace sel::beam::ndlar::numucc
