@@ -157,7 +157,7 @@ and a `+` represents a cut that would not remove the event. Named cut parameters
 are given for each cut. _n.b._ the _order_ of the cuts is (and should be)
 irrelevant here, cut 2 is not meaningfully applied _after_ cut 1. If using
 the high-level selection interface (not calling `CutFailBits`), then a
-short-circuit optimisation is applied that later cuts are not tested in an
+short-circuit optimisation is applied that later cuts are not tested if an
 earlier cut rejects an event, but all cuts must be independent for `CutFailBits`
 to function.
 
