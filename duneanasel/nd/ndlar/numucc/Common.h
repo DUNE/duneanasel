@@ -14,8 +14,8 @@ inline bool VtxInCombinedFV(caf::SRInteraction const &ixn,
                                 kTPC_Crop_cm}) {
 
   bool test = geo::ndlar::PointInCroppedLArVolume(ixn.vtx, crops[0], crops[1],
-                                             crops[2], crops[3], crops[4],
-                                             crops[5], crops[6]);
+                                                  crops[2], crops[3], crops[4],
+                                                  crops[5], crops[6]);
   // std::cout << "new: VtxInCombinedFV(" << ixn.vtx.x << ", " << ixn.vtx.y
   //           << ", " << ixn.vtx.z << ") = " << test << std::endl;
 
@@ -29,9 +29,9 @@ inline bool HasOneRecoPrimaryMuon(caf::SRInteraction const &ixn) {
                                     ana::RecoBranch::kSPINE) == 1;
 }
 
-inline bool RecoPrimaryMuonTrackIsLongEnough(
-    caf::SRInteraction const &ixn,
-    double const &min_track_length_cm = kMuon_Minimum_Track_Length_cm) {
+inline bool
+RecoPrimaryMuonTrackIsLongEnough(caf::SRInteraction const &ixn,
+                                 double const &min_track_length_cm) {
   auto prim_muon = ana::GetFirstPrimaryWithPDG(
       ixn, {ana::pdg::kMuon, ana::pdg::kAMuon}, ana::RecoBranch::kSPINE);
   if (!prim_muon) {

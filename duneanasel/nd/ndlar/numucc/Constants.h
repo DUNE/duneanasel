@@ -13,6 +13,4 @@ constexpr double kNDLAr_Crop_Z_Lo_cm = 40.;
 
 constexpr double kTPC_Crop_cm = 2.;
 
-constexpr double kMuon_Minimum_Track_Length_cm = 25.;
-
 } // namespace sel::beam::ndlar::numucc

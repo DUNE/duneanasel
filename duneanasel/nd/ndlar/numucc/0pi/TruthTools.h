@@ -1,6 +1,6 @@
 #pragma once
 
-#include "duneanaobj/StandardRecord/Proxy/SRProxy.h"
+#include "duneanaobj/StandardRecord/StandardRecord.h"
 
 namespace ana::numucc0pi {
 
@@ -40,9 +40,10 @@ std::string TruthInteractionTypeToString(int tit){
 }
 
 //Returns a true interaction's interaction type
-inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthInt){
+inline int TruthInteractionChecker(const caf::SRTrueInteraction* truthInt,
+  std::function<bool(const caf::SRTrueInteraction*)> const &InFVTrue){
     if (!truthInt)
-            return static_cast<double>(kNoMatch);
+            return kNoMatch;
 
         // ------------------
         //basic truth info
@@ -68,7 +69,7 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
         //------------------------------
 
         if (!nu_iscc) {
-            return static_cast<double>(kNCinc);
+            return kNCinc;
         }
 
         //------------------------------
@@ -83,16 +84,16 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
                 //ALTERNATIVE FOR Nu_muCCINC selection, no pion selection happening here
                 /*
                 if(!inFV){
-                    return static_cast<double>(kNuMu_NuMuBarCCincOOFV);
+                    return kNuMu_NuMuBarCCincOOFV);
                 }
                 else{
                 // nu_mu CC 0Pi with a truth muon track >= 20 cm AND particles contained/ muons DS
             //else if(zeroPi ){
                     // Split based on whether the struck target is Argon-40 or not
                     if (Is_Arg) {
-                        return static_cast<double>(kNuMuCC0PiFV_ArgTarg);
+                        return kNuMuCC0PiFV_ArgTarg);
                     } else {
-                        return static_cast<double>(kNuMuCC0PiFV_NONArgTarg);
+                        return kNuMuCC0PiFV_NONArgTarg);
                     }
                 }
                 */
@@ -100,26 +101,26 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
                 //nu_mu CC interaction outside the FV
 
             if(!inFV ){
-                return static_cast<double>(kNuMu_NuMuBarCCincOOFV);
+                return kNuMu_NuMuBarCCincOOFV;
             }
 
             // nu_mu CC 0Pi with a truth muon track >= 20 cm AND particles contained/ muons DS
             else if(zeroPi ){
             // Split based on whether the struck target is Argon-40 or not
                 if (Is_Arg) {
-                    return static_cast<double>(kNuMuCC0PiFV_ArgTarg);
+                    return kNuMuCC0PiFV_ArgTarg;
                 } else {
-                    return static_cast<double>(kNuMuCC0PiFV_NONArgTarg);
+                    return kNuMuCC0PiFV_NONArgTarg;
                 }
             }
             //nu_mu CC with at least one pions
             else if(nPi){
-                return static_cast<double>( kNuMuCCnPiFV);
+                return  kNuMuCCnPiFV;
             }
             else {
                 //nu_mu CC in FV by not nPi
                 // //this catches 0Pi as well as anything unusual
-                return static_cast<double>(kUncatagorisable);}
+                return kUncatagorisable;}
         }
 
 
@@ -127,13 +128,13 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
                 //nu_mu CC with at least one pions
                 else if(nPi){
 
-                    return static_cast<double>( kNuMuCCnPiFV);
+                    return  kNuMuCCnPiFV);
                 }
 
                 else {
                     //nu_mu CC in FV by not nPi
                     //this catches 0Pi as well as anything unusual
-                    return static_cast<double>(kUncatagorisable);
+                    return kUncatagorisable);
                 }
     */
 
@@ -145,11 +146,11 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
         else if (nupdg == -14) {
 
                 if (!inFV /*&& hasLongMuon*/) {
-                    return static_cast<double>(kNuMu_NuMuBarCCincOOFV);
+                    return kNuMu_NuMuBarCCincOOFV;
                 }
 
             //anti-nu_mu CC inside FV
-            return static_cast<double >(kNuMuBarCCincFV);
+            return kNuMuBarCCincFV;
 
 
         }
@@ -160,7 +161,7 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
 
 
         else if (nupdg == 12) {
-                return static_cast<double>(kNuECCinc);
+                return kNuECCinc;
         }
 
 
@@ -169,23 +170,23 @@ inline double TruthInteractionChecker(const caf::SRTrueInteractionProxy* truthIn
         //------------------------------
 
         else if(nupdg == -12){
-                return static_cast<double>(kNuEBarCCinc);
+                return kNuEBarCCinc;
         }
 
         //-----------------------------
         //if we get here, we have a CC interaction that is not nu_mu or nu
         //-----------------------------
         else{
-            return static_cast<double>(kUncatagorisable);
+            return kUncatagorisable;
         }
 
     }
 
     //Takes a reco intercation, finds its best-matched truth interaction, and returns the interaction type.
-    inline double GetTruthInteractionType(const caf::SRInteractionProxy* sr){
-        const caf::SRTrueInteractionProxy* truthInt = GetTruthMatch(sr);
+    inline double GetTruthInteractionType(const caf::SRInteraction* sr){
+        // const caf::SRTrueInteraction* truthInt = GetTruthMatch(sr);
 
-        return TruthInteractionChecker(truthInt);
+        // return TruthInteractionChecker(truthInt);
 
     }
 

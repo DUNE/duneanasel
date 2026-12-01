@@ -70,4 +70,5 @@ endif()
 
 if(duneanasel_build_skimmers)
   add_subdirectory(duneanasel/skimmers)
+  add_subdirectory(duneanasel/diagnostics)
 endif()

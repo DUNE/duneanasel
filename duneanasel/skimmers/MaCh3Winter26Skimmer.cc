@@ -17,7 +17,6 @@
 
 #include "ROOT/RNTupleWriter.hxx"
 
-#include <filesystem>
 #include <string>
 #include <vector>
 

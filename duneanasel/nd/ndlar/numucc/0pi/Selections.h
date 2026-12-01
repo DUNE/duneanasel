@@ -14,6 +14,8 @@
 
 namespace sel::beam::ndlar::numucc {
 
+constexpr double kCC0piMuon_Minimum_Track_Length_cm = 18.0;
+
 constexpr bool kUseSPINE = true;
 
 inline bool NonPrimaryNonMuonTracksContained(caf::SRInteraction const &ixn,
@@ -83,23 +85,28 @@ ana::Selection FreddiesCC0Pi{
     "NDLAr CCNuMu 0Pi (Freddie's)",
     {ana::Selection::NamedCut("NoShowersInteractions",
                               [](caf::SRInteraction const &ixn) {
-                                return ana::numucc0pi::NoShowersInteractions(&ixn);
+                                return ana::numucc0pi::NoShowersInteractions(
+                                    &ixn);
                               }),
      ana::Selection::NamedCut("IsInNDLArFiducialVolume",
                               [](caf::SRInteraction const &ixn) {
-                                return ana::numucc0pi::IsInNDLArFiducialVolume(&ixn);
+                                return ana::numucc0pi::IsInNDLArFiducialVolume(
+                                    &ixn);
                               }),
      ana::Selection::NamedCut("ExactlyOnePrimaryMuon",
                               [](caf::SRInteraction const &ixn) {
-                                return ana::numucc0pi::ExactlyOnePrimaryMuon(&ixn);
+                                return ana::numucc0pi::ExactlyOnePrimaryMuon(
+                                    &ixn);
                               }),
      ana::Selection::NamedCut("PrimMuMinTrackLength",
                               [](caf::SRInteraction const &ixn) {
-                                return ana::numucc0pi::PrimMuMinTrackLength(&ixn);
+                                return ana::numucc0pi::PrimMuMinTrackLength(
+                                    &ixn);
                               }),
-     ana::Selection::NamedCut(
-         "ProducesZeroPions",
-         [](caf::SRInteraction const &ixn) { return ana::numucc0pi::ProducesZeroPions(&ixn); }),
+     ana::Selection::NamedCut("ProducesZeroPions",
+                              [](caf::SRInteraction const &ixn) {
+                                return ana::numucc0pi::ProducesZeroPions(&ixn);
+                              }),
      ana::Selection::NamedCut("Nu_muCCContained",
                               [](caf::SRInteraction const &ixn) {
                                 return ana::numucc0pi::Nu_muCCContained(&ixn);
@@ -119,9 +126,10 @@ ana::Selection CC0Pi{
                               }),
      ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
                               HasOneRecoPrimaryMuon),
-     ana::Selection::NamedCut(
-         "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
-         {"Muon Minimum Track Length [cm]", 18.0}),
+     ana::Selection::NamedCut("Primary muon track length",
+                              RecoPrimaryMuonTrackIsLongEnough,
+                              {"Muon Minimum Track Length [cm]",
+                               kCC0piMuon_Minimum_Track_Length_cm}),
 
      ana::Selection::NamedCut("Has no reconstructed showers",
                               [](caf::SRInteraction const &ixn) {

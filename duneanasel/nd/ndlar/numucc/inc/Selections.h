@@ -12,11 +12,12 @@
 
 namespace sel::beam::ndlar::numucc {
 
-constexpr double kGeomContMargin_cm = 5.;
-constexpr double kWallMargin_cm = 5.;
+constexpr double kCCIncGeomContMargin_cm = 5.;
+constexpr double kCCIncWallMargin_cm = 5.;
+constexpr double kCCIncMuon_Minimum_Track_Length_cm = 25.;
 
 inline bool SPINEContained(caf::SRInteraction const &ixn,
-                           double const &wall_margin_cm = kWallMargin_cm) {
+                           double const &wall_margin_cm = kCCIncWallMargin_cm) {
   for (auto const &part : ixn.part.dlp) {
     if (!part.primary) {
       continue;
@@ -70,11 +71,12 @@ ana::Selection Inclusive_SPINE{
                               }),
      ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
                               HasOneRecoPrimaryMuon),
-     ana::Selection::NamedCut(
-         "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
-         {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
+     ana::Selection::NamedCut("Primary muon track length",
+                              RecoPrimaryMuonTrackIsLongEnough,
+                              {"Muon Minimum Track Length [cm]",
+                               kCCIncMuon_Minimum_Track_Length_cm}),
      ana::Selection::NamedCut("SPINE contained", SPINEContained,
-                              {"Wall margin [cm]", kWallMargin_cm})}};
+                              {"Wall margin [cm]", kCCIncWallMargin_cm})}};
 
 inline Sample ApplyInclusiveSelectionV1_SPINE(caf::SRInteraction const &ixn) {
   return Inclusive_SPINE(ixn) ? kInclusive : kRejected;
@@ -87,7 +89,7 @@ inline double DistanceToOuterWall(caf::SRVector3D const &xyz) {
 
 inline bool GeomContained(caf::SRInteraction const &ixn,
                           std::vector<double> const &margins = {
-                              kWallMargin_cm, kGeomContMargin_cm}) {
+                              kCCIncWallMargin_cm, kCCIncGeomContMargin_cm}) {
   for (auto const &part : ixn.part.dlp) {
     if (part.primary != 1) {
       continue;
@@ -123,13 +125,14 @@ ana::Selection Inclusive_Geom{
                               }),
      ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
                               HasOneRecoPrimaryMuon),
-     ana::Selection::NamedCut(
-         "Primary muon track length", RecoPrimaryMuonTrackIsLongEnough,
-         {"Muon Minimum Track Length [cm]", kMuon_Minimum_Track_Length_cm}),
+     ana::Selection::NamedCut("Primary muon track length",
+                              RecoPrimaryMuonTrackIsLongEnough,
+                              {"Muon Minimum Track Length [cm]",
+                               kCCIncMuon_Minimum_Track_Length_cm}),
      ana::Selection::NamedCut(
          "Geom contained", GeomContained,
-         {{"Wall margin [cm]", kWallMargin_cm},
-          {"Geom Containment Margin [cm]", kGeomContMargin_cm}})}};
+         {{"Wall margin [cm]", kCCIncWallMargin_cm},
+          {"Geom Containment Margin [cm]", kCCIncGeomContMargin_cm}})}};
 
 inline Sample ApplyInclusiveSelectionV1_Geom(caf::SRInteraction const &ixn) {
   return Inclusive_Geom(ixn) ? kInclusive : kRejected;
