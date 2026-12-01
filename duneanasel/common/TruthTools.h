@@ -1,4 +1,3 @@
-#include "duneanaobj/StandardRecord/Proxy/SRProxy.h"
 #include "duneanaobj/StandardRecord/SRInteraction.h"
 
 #include "duneanasel/common/type_traits.h"

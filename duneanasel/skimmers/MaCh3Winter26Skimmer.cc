@@ -15,7 +15,10 @@
 #include "TH1D.h"
 #include "TTree.h"
 
+#include "ROOT/RNTupleReader.hxx"
+#include "ROOT/RNTupleView.hxx"
 #include "ROOT/RNTupleWriter.hxx"
+#include "ROOT/RNTupleProcessor.hxx"
 
 #include <filesystem>
 #include <string>
@@ -110,7 +113,12 @@ int main(int argc, const char *argv[]) {
 
   bool do_skim = !(argv[1] == "--noskim");
   std::string const output_file = argv[do_skim ? 1 : 2];
-  std::string const input_file = argv[do_skim ? 2 : 3];
+
+  std::string const first_input_file = argv[do_skim ? 2 : 3];
+
+  std::vector<ROOT::Experimental::RNTupleOpenSpec> input_files;
+  for (const auto &f : std::vector<std::string>(argv + 2, argv + argc))
+    input_files.push_back({"cafRNTuple", f});
 
   std::unique_ptr<TFile> outf =
       std::make_unique<TFile>(output_file.c_str(), "RECREATE");
@@ -120,16 +128,12 @@ int main(int argc, const char *argv[]) {
   auto ixn_tuple =
       ROOT::RNTupleWriter::Append(std::move(event.model), "event", *outf);
 
-  std::unique_ptr<TFile> fin(TFile::Open(input_file.c_str(), "READ"));
-
-  caf::StandardRecord *sr = nullptr;
-  auto cafTr = fin->Get<TTree>("cafTree");
-  cafTr->SetBranchAddress("rec", &sr);
-
-  caf::SRGlobal *gl = nullptr;
-  auto global = fin->Get<TTree>("globalTree");
-  global->SetBranchAddress("global", &gl);
-  global->GetEntry(0);
+  auto caf_processor = ROOT::Experimental::RNTupleProcessor::CreateChain(input_files);
+  
+  auto global_model = ROOT::RNTupleModel::Create();
+  auto gl = global_model->MakeField<caf::SRGlobal>("global");
+  auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model), "globalRNTuple", first_input_file);
+  global_reader->LoadEntry(0);
   gl->UpdateVersionInformation();
 
   *meta.verinfo.duneanaobj_input = gl->first_version;
@@ -165,7 +169,13 @@ int main(int argc, const char *argv[]) {
               << std::endl;
   }
 
-  cafTr->GetEntry(0);
+  // get first row for det sel stuff below
+  std::shared_ptr<caf::StandardRecord> sr;
+  for (const auto &entry: *caf_processor) {
+    sr = entry.GetPtr<caf::StandardRecord>("rec");
+    break;
+  }
+
   auto &det_sel = GetDetectorSelection(*sr);
   *meta.det.name = det_sel.name;
 
@@ -191,8 +201,9 @@ int main(int argc, const char *argv[]) {
 
   size_t filled = 0;
 
-  for (int i = 0; i < cafTr->GetEntries(); ++i) {
-    cafTr->GetEntry(i);
+  for (const auto &entry: *caf_processor) {
+    sr = entry.GetPtr<caf::StandardRecord>("rec");
+    int i = caf_processor->GetCurrentEntryNumber();
     (*meta.processed.nspills)++;
 
     for (size_t tj = 0; tj < sr->mc.nu.size(); ++tj) {
@@ -295,7 +306,7 @@ int main(int argc, const char *argv[]) {
       filled++;
     }
     if (i && !(i % 10)) {
-      std::cout << "processed " << i << "/" << cafTr->GetEntries() << " ("
+      std::cout << "processed " << i << " ("
                 << filled << "/" << *meta.processed.nrecoixn
                 << " skimmed events) spills from the input" << std::endl;
     }
