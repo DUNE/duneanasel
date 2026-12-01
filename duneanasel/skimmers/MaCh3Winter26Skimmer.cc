@@ -4,12 +4,12 @@
 #include "duneanaobj/StandardRecord/StandardRecord.h"
 
 #include "duneanasel/common/RecoTools.h"
+#include "duneanasel/common/SampleSelection.h"
 #include "duneanasel/common/TruthTools.h"
 
-#include "duneanasel/nd/ndlar/numucc/nopi/Selections.h"
-#include "duneanasel/nd/ndlar/numucc/inc/Selections.h"
-
 #include "duneanasel/fd/beam/Selections.h"
+
+#include "duneanasel/nd/ndlar/numucc/Samples.h"
 
 #include "TFile.h"
 #include "TH1D.h"
@@ -23,57 +23,21 @@
 struct DetSel {
   std::string name;
   ana::RecoBranch reco_stack;
-  std::vector<std::string> selection_categories;
   std::function<bool(caf::SRVector3D const &)> InDetTrueVtxVolume;
-  std::vector<ana::Selection> Selections;
-  std::function<int(std::vector<int> const &)> SampleFromBits;
-
-  std::vector<int> SelectionBits(caf::SRInteraction const &ixn) const {
-    std::vector<int> selection_cut_bits(Selections.size(), 0);
-    for (size_t i = 0; i < Selections.size(); ++i) {
-      selection_cut_bits[i] = Selections[i].CutFailBits(ixn);
-    }
-    return selection_cut_bits;
-  }
-  void PrintCutReport(caf::SRInteraction const &ixn) {
-    for (auto const &sel : Selections) {
-      std::cout << sel.CutReport(ixn) << std::endl;
-    }
-  }
+  ana::SampleSelection sampsel;
 };
 
-DetSel NDLAr{
-    "NDLAr",
-    ana::RecoBranch::kSPINE,
-    {"not_selected", "numucc_inc", "numucc_0pi", "numucc_inc+numucc_0pi"},
-    [](caf::SRVector3D const &xyz) -> bool {
-      return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
-    },
-    {
-        // sel::beam::ndlar::numucc::EvasInclusive_SPINE,
-        // sel::beam::ndlar::numucc::Inclusive_SPINE,
-        // sel::beam::ndlar::numucc::FreddiesCC0Pi,
-        // sel::beam::ndlar::numucc::CC0Pi
-    },
-    [](std::vector<int> const &bits) -> int {
-      int sample = 0;
-      for (size_t subsel_i = 0; subsel_i < bits.size(); ++subsel_i) {
-        //! bits as if any cuts fail, selection fails
-        sample += (!bits[subsel_i]) << subsel_i;
-      }
-      return sample; // rejected
-    }};
+DetSel NDLAr{"NDLAr", ana::RecoBranch::kSPINE,
+             [](caf::SRVector3D const &xyz) -> bool {
+               return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
+             },
+             sel::beam::ndlar::numucc::GetSample};
 
-DetSel FDHD{"FDHD",
-            ana::RecoBranch::kPandora,
-            {"not_selected", "numucc_inc", "nuecc_inc", "nc_inc"},
+DetSel FDHD{"FDHD", ana::RecoBranch::kPandora,
             [](caf::SRVector3D const &xyz) -> bool {
               return sel::beam::FDHD::InFV(xyz.x, xyz.y, xyz.z);
             },
-            {},
-            [](std::vector<int> const &bits) -> int {
-              return 0; // rejected
-            }};
+            ana::SampleSelection()};
 
 enum Detector { nd_lar = 0, fd_hd, fd_vd };
 Detector GetDetector(caf::StandardRecord const &sr) {
@@ -107,9 +71,8 @@ int main(int argc, const char *argv[]) {
   mach3winter26::Meta meta;
   mach3winter26::Event event;
 
-  bool do_skim = !(argv[1] == "--noskim");
-  std::string const output_file = argv[do_skim ? 1 : 2];
-  std::string const input_file = argv[do_skim ? 2 : 3];
+  std::string const output_file = argv[1];
+  std::string const input_file = argv[2];
 
   std::unique_ptr<TFile> outf =
       std::make_unique<TFile>(output_file.c_str(), "RECREATE");
@@ -142,7 +105,6 @@ int main(int argc, const char *argv[]) {
       std::vector<int>(ana::CCTopologies.size(), 0));
 
   // currently broken in the inputs I think
-  *meta.processed.swap_pot = {1, 0, 0};
   *meta.processed.nspills = 0;
   *meta.processed.nrecoixn = 0;
   *meta.processed.nrecoixn_cctopo = std::vector<std::vector<int>>(
@@ -169,24 +131,7 @@ int main(int argc, const char *argv[]) {
   *meta.det.name = det_sel.name;
 
   *meta.reco.path = ana::to_string(det_sel.reco_stack);
-  *meta.reco.sample_names = det_sel.selection_categories;
-  for (auto const &s : det_sel.Selections) {
-    meta.reco.selection_names->push_back(s.name);
-    meta.reco.selection_cuts->emplace_back();
-    meta.reco.selection_cut_paramnames->emplace_back();
-    meta.reco.selection_cut_paramvals->emplace_back();
-    for (auto const &c : s.cuts) {
-      meta.reco.selection_cuts->back().push_back(c.name);
-      meta.reco.selection_cut_paramnames->back().emplace_back();
-      meta.reco.selection_cut_paramvals->back().emplace_back();
-      for (size_t p_i = 0; p_i < c.init_pvals.size(); ++p_i) {
-        meta.reco.selection_cut_paramnames->back().back().push_back(
-            c.init_pvals[p_i].first);
-        meta.reco.selection_cut_paramvals->back().back().push_back(
-            c.pvals[p_i]);
-      }
-    }
-  }
+  *meta.reco.sample_names = det_sel.sampsel.sample_names;
 
   size_t filled = 0;
 
@@ -218,26 +163,7 @@ int main(int argc, const char *argv[]) {
       meta.processed.nrecoixn_cctopo->at(
           *event.truth.category)[*event.truth.cctopology]++;
 
-      *event.reco.cut_fail_bits = det_sel.SelectionBits(ixn);
-      *event.reco.sample = det_sel.SampleFromBits(*event.reco.cut_fail_bits);
-
-      bool eva_pass = !event.reco.cut_fail_bits->at(0);
-      bool we_pass = !event.reco.cut_fail_bits->at(1);
-
-      if ((we_pass && !eva_pass) || (!we_pass && eva_pass)) {
-        std::cout << "----------->>>-----------" << std::endl;
-        det_sel.PrintCutReport(ixn);
-        std::cout << "  Truth Category: "
-                  << ana::TruthCategories[*event.truth.category] << std::endl;
-        std::cout << "  Truth CC Topology: "
-                  << ana::CCTopologies[*event.truth.cctopology] << std::endl;
-        std::cout << "-----------<<<-----------" << std::endl;
-      throw;
-      }
-
-      if (eva_pass && we_pass) {
-        std::cout << "both pass!!!!!!!!!!!!!!!!" << std::endl;
-      }
+      *event.reco.sample = det_sel.sampsel(ixn);
 
       if (!*event.reco.sample) {
         continue;
@@ -298,6 +224,19 @@ int main(int argc, const char *argv[]) {
                 << filled << "/" << *meta.processed.nrecoixn
                 << " skimmed events) spills from the input" << std::endl;
     }
+  }
+
+  switch (GetDetector(*sr)) {
+  case nd_lar:
+    // broken in inputs, mashed together here
+    *meta.processed.swap_pot = {*meta.processed.nspills * 1E14, 0, 0};
+    break;
+  case fd_hd:
+  case fd_vd: {
+    // should be able to read it out of the meta tree
+    *meta.processed.swap_pot = {1, 0, 0};
+    break;
+  }
   }
 
   meta_tuple->Fill();

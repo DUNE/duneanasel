@@ -40,12 +40,6 @@ struct Meta {
   struct {
     std::shared_ptr<std::string> path;
     std::shared_ptr<std::vector<std::string>> sample_names;
-    std::shared_ptr<std::vector<std::string>> selection_names;
-    std::shared_ptr<std::vector<std::vector<std::string>>> selection_cuts;
-    std::shared_ptr<std::vector<std::vector<std::vector<std::string>>>>
-        selection_cut_paramnames;
-    std::shared_ptr<std::vector<std::vector<std::vector<double>>>>
-        selection_cut_paramvals;
   } reco;
 
   struct {
@@ -83,17 +77,6 @@ struct Meta {
     reco.path = model->MakeField<std::string>("reco_path");
     reco.sample_names =
         model->MakeField<std::vector<std::string>>("reco_sample_names");
-    reco.selection_names =
-        model->MakeField<std::vector<std::string>>("reco_selection_names");
-    reco.selection_cuts =
-        model->MakeField<std::vector<std::vector<std::string>>>(
-            "reco_selection_cuts");
-    reco.selection_cut_paramnames =
-        model->MakeField<std::vector<std::vector<std::vector<std::string>>>>(
-            "reco_selection_cut_paramnames");
-    reco.selection_cut_paramvals =
-        model->MakeField<std::vector<std::vector<std::vector<double>>>>(
-            "reco_selection_cut_paramvals");
 
     det.name = model->MakeField<std::string>("det_name");
   }
@@ -112,7 +95,6 @@ struct Event {
     std::shared_ptr<double> mu_e_GeV;
     std::shared_ptr<double> shower_e_GeV;
     std::shared_ptr<double> sum_hadtrack_e_GeV;
-    std::shared_ptr<std::vector<int>> cut_fail_bits;
   } reco;
 
   struct {
@@ -140,7 +122,6 @@ struct Event {
     reco.mu_e_GeV = model->MakeField<double>("mu_e_GeV");
     reco.shower_e_GeV = model->MakeField<double>("shower_e_GeV");
     reco.sum_hadtrack_e_GeV = model->MakeField<double>("sum_hadtrack_e_GeV");
-    reco.cut_fail_bits = model->MakeField<std::vector<int>>("cut_fail_bits");
 
     truth.category = model->MakeField<int>("true_category");
     truth.cctopology = model->MakeField<int>("true_cctopology");
