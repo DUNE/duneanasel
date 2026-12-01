@@ -7,7 +7,7 @@
 #include "duneanasel/common/SampleSelection.h"
 #include "duneanasel/common/TruthTools.h"
 
-#include "duneanasel/fd/beam/Selections.h"
+#include "duneanasel/fd/beam/Samples.h"
 
 #include "duneanasel/nd/ndlar/numucc/Samples.h"
 
@@ -40,7 +40,7 @@ DetSel FDHD{"FDHD", ana::RecoBranch::kPandora,
             [](caf::SRVector3D const &xyz) -> bool {
               return sel::beam::FDHD::InFV(xyz.x, xyz.y, xyz.z);
             },
-            ana::SampleSelection()};
+            sel::beam::fd1x2x6::GetSample};
 
 enum Detector { nd_lar = 0, fd_hd, fd_vd };
 Detector GetDetector(caf::StandardRecord const &sr) {
@@ -75,12 +75,6 @@ int main(int argc, const char *argv[]) {
   mach3winter26::Event event;
 
   std::string const output_file = argv[1];
-  std::string const first_input_file = argv[3];
-
-  std::vector<ROOT::Experimental::RNTupleOpenSpec> input_files;
-  for (const auto &f : std::vector<std::string>(argv + 2, argv + argc)) {
-    input_files.push_back({"cafRNTuple", f});
-  }
 
   std::unique_ptr<TFile> outf =
       std::make_unique<TFile>(output_file.c_str(), "RECREATE");
@@ -90,13 +84,17 @@ int main(int argc, const char *argv[]) {
   auto ixn_tuple =
       ROOT::RNTupleWriter::Append(std::move(event.model), "event", *outf);
 
-  auto caf_processor =
-      ROOT::Experimental::RNTupleProcessor::CreateChain(input_files);
+  std::string const input_file = argv[2];
+
+  auto sr_model = ROOT::RNTupleModel::Create();
+  auto sr = sr_model->MakeField<caf::StandardRecord>("rec");
+  auto sr_reader =
+      ROOT::RNTupleReader::Open(std::move(sr_model), "cafRNTuple", input_file);
 
   auto global_model = ROOT::RNTupleModel::Create();
   auto gl = global_model->MakeField<caf::SRGlobal>("global");
-  auto global_reader = ROOT::RNTupleReader::Open(
-      std::move(global_model), "globalRNTuple", first_input_file);
+  auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model),
+                                                 "globalRNTuple", input_file);
   global_reader->LoadEntry(0);
   gl->UpdateVersionInformation();
 
@@ -110,7 +108,6 @@ int main(int argc, const char *argv[]) {
       ana::TruthCategories.size(),
       std::vector<int>(ana::CCTopologies.size(), 0));
 
-  // currently broken in the inputs I think
   *meta.processed.nspills = 0;
   *meta.processed.nrecoixn = 0;
   *meta.processed.nrecoixn_cctopo = std::vector<std::vector<int>>(
@@ -132,13 +129,7 @@ int main(int argc, const char *argv[]) {
               << std::endl;
   }
 
-  // get first row for det sel stuff below
-  std::shared_ptr<caf::StandardRecord> sr;
-  for (const auto &entry : *caf_processor) {
-    sr = entry.GetPtr<caf::StandardRecord>("rec");
-    break;
-  }
-
+  sr_reader->LoadEntry(0);
   auto &det_sel = GetDetectorSelection(*sr);
   *meta.det.name = det_sel.name;
 
@@ -147,9 +138,8 @@ int main(int argc, const char *argv[]) {
 
   size_t filled = 0;
 
-  for (const auto &entry : *caf_processor) {
-    sr = entry.GetPtr<caf::StandardRecord>("rec");
-    int i = caf_processor->GetCurrentEntryNumber();
+  for (const auto &i : *sr_reader) {
+    sr_reader->LoadEntry(i);
     (*meta.processed.nspills)++;
 
     for (size_t tj = 0; tj < sr->mc.nu.size(); ++tj) {

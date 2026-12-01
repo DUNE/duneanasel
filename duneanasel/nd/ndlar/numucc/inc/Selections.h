@@ -9,7 +9,7 @@ namespace sel::beam::ndlar::numucc::inc {
 ana::Selection muon_sel{
     "NDLAr NuMuCC Inclusive Muon Selection",
     {ana::Selection::NamedCut(
-         "Reconstructed vertex in FV",
+         "VtxInCombinedFV",
          // wrapper lambda needed as a type hint while we keep around SRProxy
          // template methods
          [](caf::SRInteraction const &ixn, std::vector<double> const &crops) {
@@ -24,12 +24,12 @@ ana::Selection muon_sel{
              {"NDLAr Crop Z Lo [cm]", kNDLAr_Crop_Z_Lo_cm},
              {"TPC Crop [cm]", kTPC_Crop_cm},
          }),
-     ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
+     ana::Selection::NamedCut("1RecoPrimMu",
                               [](caf::SRInteraction const &ixn) {
                                 return ExactlyOnePrimaryMuon(ixn);
                               }),
      ana::Selection::NamedCut(
-         "Primary muon track length",
+         "PrimMuTrackLen",
          [](caf::SRInteraction const &ixn, double const &track_length_cm) {
            return MuonLengthCut(ixn, track_length_cm);
          },
@@ -40,7 +40,7 @@ ana::Selection sel_SPINE_containment{
     muon_sel,
     "NDLAr CCNuMu Inclusive (SPINE containment)",
     {ana::Selection::NamedCut(
-        "SPINE contained",
+        "SPINEcontained",
         [](caf::SRInteraction const &ixn, double const &wall_margin_cm) {
           return SPINEContained(ixn, wall_margin_cm);
         },
@@ -54,7 +54,7 @@ ana::Selection sel_geom_containment{
     muon_sel,
     "NDLAr CCNuMu Inclusive (Geom containment)",
     {ana::Selection::NamedCut(
-        "Geom contained",
+        "Geomcontained",
         [](caf::SRInteraction const &ixn, std::vector<double> const &margins) {
           return GeomContained(ixn, margins);
         },

@@ -13,8 +13,6 @@ elseif(NOT DEFINED CMAKE_INSTALL_PREFIX)
   set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}")
 endif()
 
-set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
-
 # Use the compilers found in the path
 find_program(CMAKE_C_COMPILER NAMES $ENV{CC} gcc PATHS ENV PATH NO_DEFAULT_PATH)
 find_program(CMAKE_CXX_COMPILER NAMES $ENV{CXX} g++ PATHS ENV PATH NO_DEFAULT_PATH)
@@ -65,8 +63,6 @@ if(TARGET duneanaobj::StandardRecordProxy)
 endif()
 
 add_library(duneanasel::all ALIAS duneanasel_all)
-
-install(TARGETS StandardRecord LIBRARY DESTINATION lib)
 
 if(duneanasel_build_examples)
   add_subdirectory(examples)

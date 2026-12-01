@@ -2,10 +2,10 @@
 
 #include "duneanaobj/StandardRecord/SRInteraction.h"
 
+#include "duneanasel/common/Selection.h"
 #include "duneanasel/common/type_traits.h"
 
-namespace sel {
-namespace beam {
+namespace sel::beam {
 namespace fd1x8x6 {
 
 enum Sample { kRejected = 0, kNuMuCCLike, kNuECCLike, kNCLike };
@@ -101,10 +101,46 @@ inline bool InFV(T const &fd_int) {
   return InFV(fd_int.vtx.x, fd_int.vtx.y, fd_int.vtx.z);
 }
 
+template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool NuMuCCLike(T const &fd_int, double const &cvn_threshold = 0.85) {
+  return fd_int.nuhyp.cvn.numu > cvn_threshold;
+}
+
+template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool NuECCLike(T const &fd_int, double const &cvn_threshold = 0.5) {
+  return fd_int.nuhyp.cvn.nue > cvn_threshold;
+}
+
+ana::Selection::NamedCut vtx_position("Vertex Position",
+                                      [](caf::SRInteraction const &ixn) {
+                                        return InFV(ixn);
+                                      });
+
+ana::Selection sel_numucc{
+    "FDHD NuMuCCLike",
+    {vtx_position,
+     ana::Selection::NamedCut(
+         "Is NuMuCCLike",
+         [](caf::SRInteraction const &ixn, double const &cvn_threshold) {
+           return NuMuCCLike(ixn, cvn_threshold);
+         },
+         {"CVN numu score threshold", 0.85})}};
+
+ana::Selection sel_nuecc{
+    "FDHD NueCCLike",
+    {vtx_position, ana::Selection::NamedCut("Is NuECCLike",
+                                            [](caf::SRInteraction const &ixn,
+                                               double const &cvn_threshold) {
+                                              return NuECCLike(ixn,
+                                                               cvn_threshold);
+                                            },
+                                            {"CVN nue score threshold", 0.5})}
+
+};
+
 } // namespace fd1x2x6
 
 namespace FDHD = fd1x2x6;
 namespace FD2 = FDHD;
 
-} // namespace beam
-} // namespace sel
+} // namespace sel::beam

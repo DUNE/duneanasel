@@ -17,7 +17,7 @@ namespace sel::beam::ndlar::numucc::nopi {
 ana::Selection sel{
     "NDLAr CCNuMu 0Pi",
     {ana::Selection::NamedCut(
-         "Reconstructed vertex in FV",
+         "VtxInCombinedFV",
          // wrapper lambda needed as a type hint while we keep around SRProxy
          // template methods
          [](caf::SRInteraction const &ixn, std::vector<double> const &crops) {
@@ -32,33 +32,33 @@ ana::Selection sel{
              {"NDLAr Crop Z Lo [cm]", kNDLAr_Crop_Z_Lo_cm},
              {"TPC Crop [cm]", kTPC_Crop_cm},
          }),
-     ana::Selection::NamedCut("Has exactly one reconstructed primary muon",
+     ana::Selection::NamedCut("1RecoPrimMu",
                               [](caf::SRInteraction const &ixn) {
                                 return ExactlyOnePrimaryMuon(ixn);
                               }),
      ana::Selection::NamedCut(
-         "Primary muon track length",
+         "PrimMuTrackLen",
          [](caf::SRInteraction const &ixn, double const &track_length_cm) {
            return PrimMuMinTrackLength(ixn, track_length_cm);
          },
          {"Muon Minimum Track Length [cm]",
           kCCnopiMuon_Minimum_Track_Length_cm}),
 
-     ana::Selection::NamedCut("Has no reconstructed showers",
+     ana::Selection::NamedCut("NoShowers",
                               [](caf::SRInteraction const &ixn) {
                                 return NoShowersInteractions(ixn);
                               }),
      ana::Selection::NamedCut(
-         "Has no reconstructed charged pions",
+         "NoRecoPi",
          [](caf::SRInteraction const &ixn) { return ProducesZeroPions(ixn); }),
      ana::Selection::NamedCut(
-         "Non primary muon tracks contained",
+         "NonMuTracksCont",
          [](caf::SRInteraction const &ixn, const double &containment_crop) {
            return NonPrimaryNonMuonTracksContained(ixn, containment_crop);
          },
          {"Containment Crop [cm]", kCCnopiContainment_crop_cm}),
      ana::Selection::NamedCut(
-         "primary muon contained",
+         "PrimMuCont",
          [](caf::SRInteraction const &ixn, const double &containment_crop) {
            return PrimaryMuonContained(ixn, containment_crop);
          },
