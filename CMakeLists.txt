@@ -54,7 +54,7 @@ endif()
 add_library(duneanasel_all INTERFACE)
 
 target_link_libraries(duneanasel_all INTERFACE duneanaobj::StandardRecord)
-target_compile_definitions(duneanasel_all INTERFACE DUNEANASEL_VERSION=\"${PROJECT_VERSION}\")
+target_compile_definitions(duneanasel_all INTERFACE DUNEANASEL_VERSION=\"${PROJECT_VERSION}\" duneanasel_USE_SRPROXY)
 
 target_include_directories(duneanasel_all INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
