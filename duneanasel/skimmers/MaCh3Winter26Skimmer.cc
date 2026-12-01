@@ -169,10 +169,10 @@ int main(int argc, const char *argv[]) {
               << std::endl;
   }
 
-  // get first row for det sel stuff below
-  std::shared_ptr<caf::StandardRecord> sr;
-  for (const auto &entry: *caf_processor) {
-    sr = entry.GetPtr<caf::StandardRecord>("rec");
+  auto sr = caf_processor->RequestField<caf::StandardRecord>("rec");
+
+  // get first row for det sel and meta data stuff
+  for (const auto idx: *caf_processor) {
     break;
   }
 
@@ -201,9 +201,7 @@ int main(int argc, const char *argv[]) {
 
   size_t filled = 0;
 
-  for (const auto &entry: *caf_processor) {
-    sr = entry.GetPtr<caf::StandardRecord>("rec");
-    int i = caf_processor->GetCurrentEntryNumber();
+  for (const auto idx: *caf_processor) {
     (*meta.processed.nspills)++;
 
     for (size_t tj = 0; tj < sr->mc.nu.size(); ++tj) {
@@ -255,7 +253,7 @@ int main(int argc, const char *argv[]) {
         continue;
       }
 
-      *event.sr_entry = i;
+      *event.sr_entry = idx;
       *event.ixn_entry = ij;
       *event.reco.vtx_pos_cm = {ixn.vtx.x, ixn.vtx.y, ixn.vtx.z};
       *event.reco.shower_e_GeV = 0;
@@ -305,8 +303,8 @@ int main(int argc, const char *argv[]) {
       ixn_tuple->Fill();
       filled++;
     }
-    if (i && !(i % 10)) {
-      std::cout << "processed " << i << " ("
+    if (idx && !(idx % 10)) {
+      std::cout << "processed " << idx << " ("
                 << filled << "/" << *meta.processed.nrecoixn
                 << " skimmed events) spills from the input" << std::endl;
     }
