@@ -146,25 +146,6 @@ inline bool PointInNDLArCroppedActiveVolume(caf::SRVector3D const &xyz,
                                             double const &z_low_crop = 0.0) {
   static auto const NDLArAABB = GetNDLArAABB();
 
-  // std::cout << "  xyz.x: " << xyz.x << " > " << NDLArAABB.min.x() << " + "
-  //           << x_low_crop << ": " << (xyz.x > NDLArAABB.min.x() + x_low_crop)
-  //           << std::endl;
-  // std::cout << "  xyz.x: " << xyz.x << " < " << NDLArAABB.max.x() << " - "
-  //           << x_high_crop << ": " << (xyz.x < NDLArAABB.max.x() - x_high_crop)
-  //           << std::endl;
-  // std::cout << "  xyz.y: " << xyz.y << " > " << NDLArAABB.min.y() << " + "
-  //           << y_low_crop << ": " << (xyz.y > NDLArAABB.min.y() + y_low_crop)
-  //           << std::endl;
-  // std::cout << "  xyz.y: " << xyz.y << " < " << NDLArAABB.max.y() << " - "
-  //           << y_high_crop << ": " << (xyz.y < NDLArAABB.max.y() - y_high_crop)
-  //           << std::endl;
-  // std::cout << "  xyz.z: " << xyz.z << " > " << NDLArAABB.min.z() << " + "
-  //           << z_low_crop << ": " << (xyz.z > NDLArAABB.min.z() + z_low_crop)
-  //           << std::endl;
-  // std::cout << "  xyz.z: " << xyz.z << " < " << NDLArAABB.max.z() << " - "
-  //           << z_high_crop << ": " << (xyz.z < NDLArAABB.max.z() - z_high_crop)
-  //           << std::endl;
-
   return NDLArAABB.CroppedContains(xyz, AABBCrop{x_low_crop, x_high_crop,
                                                  y_low_crop, y_high_crop,
                                                  z_low_crop, z_high_crop});
@@ -193,14 +174,6 @@ PointInCroppedLArVolume(caf::SRVector3D const &xyz, double const &x_high_crop,
                         double const &x_low_crop, double const &y_high_crop,
                         double const &y_low_crop, double const &z_high_crop,
                         double const &z_low_crop, double const &TPC_crop) {
-
-  // std::cout << "merge: PointInNDLArCroppedActiveVolume: "
-  //           << PointInNDLArCroppedActiveVolume(xyz, x_high_crop, x_low_crop,
-  //                                              y_high_crop, y_low_crop,
-  //                                              z_high_crop, z_low_crop)
-  //           << ", PointInTPCCroppedVolume: "
-  //           << PointInTPCCroppedVolume(xyz, TPC_crop, TPC_crop, TPC_crop)
-  //           << std::endl;
 
   return PointInNDLArCroppedActiveVolume(xyz, x_high_crop, x_low_crop,
                                          y_high_crop, y_low_crop, z_high_crop,

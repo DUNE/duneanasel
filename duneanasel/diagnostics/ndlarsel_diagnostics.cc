@@ -3,9 +3,9 @@
 #include "duneanasel/common/RecoTools.h"
 #include "duneanasel/common/TruthTools.h"
 
-#include "duneanasel/nd/ndlar/numucc/0pi/Selections.h"
-#include "duneanasel/nd/ndlar/numucc/0pi/TruthTools.h"
 #include "duneanasel/nd/ndlar/numucc/inc/Selections.h"
+#include "duneanasel/nd/ndlar/numucc/nopi/Selections.h"
+#include "duneanasel/nd/ndlar/numucc/nopi/TruthTools.h"
 
 #include "duneanasel/diagnostics/SelectionDiagnostics.h"
 
@@ -14,6 +14,8 @@
 
 #include <string>
 #include <vector>
+
+using namespace sel::beam::ndlar;
 
 int main(int argc, const char *argv[]) {
 
@@ -26,7 +28,8 @@ int main(int argc, const char *argv[]) {
   cafTr->SetBranchAddress("rec", &sr);
 
   ana::SelectionDiagnostics ccinc_diags(
-      sel::beam::ndlar::numucc::Inclusive_SPINE, ana::TruthCategories, {0});
+      numucc::inc::sel_SPINE_containment,
+      ana::TruthCategories, {0});
 
   std::vector<std::string> cc0pi_categs;
   for (int i = ana::numucc0pi::kNuMuCC0PiFV_ArgTarg;
@@ -34,7 +37,7 @@ int main(int argc, const char *argv[]) {
     cc0pi_categs.push_back(ana::numucc0pi::TruthInteractionTypeToString(i));
   }
 
-  ana::SelectionDiagnostics cc0pi_diags(sel::beam::ndlar::numucc::CC0Pi,
+  ana::SelectionDiagnostics cc0pi_diags(numucc::nopi::sel,
                                         cc0pi_categs, {0});
 
   auto indetfv = [](caf::SRVector3D const &xyz) -> bool {
@@ -72,10 +75,10 @@ int main(int argc, const char *argv[]) {
 
       auto tcat = static_cast<int>(ana::GetTrueCategory(tixn, indetfv));
       ccinc_diags.ProcessReco(
-          sel::beam::ndlar::numucc::Inclusive_SPINE.CutFailBits(ixn), tcat);
+          numucc::inc::sel_SPINE_containment.CutFailBits(ixn), tcat);
 
       cc0pi_diags.ProcessReco(
-          sel::beam::ndlar::numucc::CC0Pi.CutFailBits(ixn),
+          numucc::nopi::sel.CutFailBits(ixn),
           ana::numucc0pi::TruthInteractionChecker(tixn, ixndetfv));
     }
 

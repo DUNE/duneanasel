@@ -6,7 +6,7 @@
 #include "duneanasel/common/RecoTools.h"
 #include "duneanasel/common/TruthTools.h"
 
-#include "duneanasel/nd/ndlar/numucc/0pi/Selections.h"
+#include "duneanasel/nd/ndlar/numucc/nopi/Selections.h"
 #include "duneanasel/nd/ndlar/numucc/inc/Selections.h"
 
 #include "duneanasel/fd/beam/Selections.h"
@@ -52,8 +52,8 @@ DetSel NDLAr{
     {
         // sel::beam::ndlar::numucc::EvasInclusive_SPINE,
         // sel::beam::ndlar::numucc::Inclusive_SPINE,
-        sel::beam::ndlar::numucc::FreddiesCC0Pi,
-        sel::beam::ndlar::numucc::CC0Pi
+        // sel::beam::ndlar::numucc::FreddiesCC0Pi,
+        // sel::beam::ndlar::numucc::CC0Pi
     },
     [](std::vector<int> const &bits) -> int {
       int sample = 0;

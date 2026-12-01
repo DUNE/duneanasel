@@ -4,33 +4,30 @@
 
 namespace sel::beam::ndlar::numucc {
 
-enum Sample { kRejected = 0, kInclusive, k0Pi };
+enum Sample { kRejected = 0, kInclusive, kNoPi };
 
-inline bool VtxInCombinedFV(caf::SRInteraction const &ixn,
+template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool VtxInCombinedFV(T const &ixn,
                             std::vector<double> const &crops = {
                                 kNDLAr_Crop_X_Hi_cm, kNDLAr_Crop_X_Lo_cm,
                                 kNDLAr_Crop_Y_Hi_cm, kNDLAr_Crop_Y_Lo_cm,
                                 kNDLAr_Crop_Z_Hi_cm, kNDLAr_Crop_Z_Lo_cm,
                                 kTPC_Crop_cm}) {
 
-  bool test = geo::ndlar::PointInCroppedLArVolume(ixn.vtx, crops[0], crops[1],
-                                                  crops[2], crops[3], crops[4],
-                                                  crops[5], crops[6]);
-  // std::cout << "new: VtxInCombinedFV(" << ixn.vtx.x << ", " << ixn.vtx.y
-  //           << ", " << ixn.vtx.z << ") = " << test << std::endl;
-
   return geo::ndlar::PointInCroppedLArVolume(ixn.vtx, crops[0], crops[1],
                                              crops[2], crops[3], crops[4],
                                              crops[5], crops[6]);
 }
 
-inline bool HasOneRecoPrimaryMuon(caf::SRInteraction const &ixn) {
+template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
+inline bool ExactlyOnePrimaryMuon(T const &ixn) {
   return ana::CountPrimariesWithPDG(ixn, {ana::pdg::kMuon, ana::pdg::kAMuon},
                                     ana::RecoBranch::kSPINE) == 1;
 }
 
+template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool
-RecoPrimaryMuonTrackIsLongEnough(caf::SRInteraction const &ixn,
+RecoPrimaryMuonTrackIsLongEnough(T const &ixn,
                                  double const &min_track_length_cm) {
   auto prim_muon = ana::GetFirstPrimaryWithPDG(
       ixn, {ana::pdg::kMuon, ana::pdg::kAMuon}, ana::RecoBranch::kSPINE);

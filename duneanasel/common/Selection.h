@@ -60,8 +60,21 @@ struct Selection {
       return cut(ixn, pvals);
     }
   };
+
   std::string name;
   std::vector<NamedCut> cuts;
+
+  Selection(std::string const &n, std::vector<NamedCut> const &c)
+      : name(n), cuts(c) {}
+
+  // extension constructor
+  Selection(Selection const &s, std::string const &n,
+            std::vector<NamedCut> const &ec)
+      : name(n), cuts(s.cuts) {
+    for (auto const &c : ec) {
+      cuts.push_back(c);
+    }
+  }
 
   void SetCutParameterValue(size_t c_i, size_t p_i, double v) {
     // use at to get bounds checking
