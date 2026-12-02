@@ -5,7 +5,7 @@
 
 #include "duneanasel/nd/ndlar/Geometry.h"
 
-#include "duneanasel/nd/ndlar/numucc/Common.h"
+#include "duneanasel/nd/ndlar/numucc/Cuts.h"
 
 #include <limits>
 

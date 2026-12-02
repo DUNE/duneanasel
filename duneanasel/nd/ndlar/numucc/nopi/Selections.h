@@ -6,7 +6,7 @@
 
 #include "duneanasel/nd/ndlar/Geometry.h"
 
-#include "duneanasel/nd/ndlar/numucc/Common.h"
+#include "duneanasel/nd/ndlar/numucc/Selections.h"
 
 #include "duneanasel/nd/ndlar/numucc/nopi/Cuts.h"
 
@@ -16,26 +16,8 @@ namespace sel::beam::ndlar::numucc::nopi {
 
 ana::Selection sel{
     "NDLAr CCNuMu 0Pi",
-    {ana::Selection::NamedCut(
-         "VtxInCombinedFV",
-         // wrapper lambda needed as a type hint while we keep around SRProxy
-         // template methods
-         [](caf::SRInteraction const &ixn, std::vector<double> const &crops) {
-           return VtxInCombinedFV(ixn, crops);
-         },
-         {
-             {"NDLAr Crop X Hi [cm]", kNDLAr_Crop_X_Hi_cm},
-             {"NDLAr Crop X Lo [cm]", kNDLAr_Crop_X_Lo_cm},
-             {"NDLAr Crop Y Hi [cm]", kNDLAr_Crop_Y_Hi_cm},
-             {"NDLAr Crop Y Lo [cm]", kNDLAr_Crop_Y_Lo_cm},
-             {"NDLAr Crop Z Hi [cm]", kNDLAr_Crop_Z_Hi_cm},
-             {"NDLAr Crop Z Lo [cm]", kNDLAr_Crop_Z_Lo_cm},
-             {"TPC Crop [cm]", kTPC_Crop_cm},
-         }),
-     ana::Selection::NamedCut("1RecoPrimMu",
-                              [](caf::SRInteraction const &ixn) {
-                                return ExactlyOnePrimaryMuon(ixn);
-                              }),
+    {sel::beam::ndlar::numucc::VtxInCombinedFVCut,
+     sel::beam::ndlar::numucc::ExactlyOnePrimaryMuonCut,
      ana::Selection::NamedCut(
          "PrimMuTrackLen",
          [](caf::SRInteraction const &ixn, double const &track_length_cm) {
