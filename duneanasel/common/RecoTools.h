@@ -53,10 +53,10 @@ inline double ParticleLength_cm(T const &part) {
                     part.end.z - part.start.z);
 }
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRRecoParticle, T>>
 inline auto GetTrackShower(T const &part) {
-  if constexpr (isSPINE) {
+  if constexpr (RB == RecoBranch::kSPINE) {
     switch (part.recoobj.type) {
     case caf::SRRecoBaseID::kNDLArDLPTrack:
       return caf::kTrack;
@@ -82,14 +82,15 @@ inline auto GetTrackShower(T const &part) {
 template <typename T, typename C = Proxyable_t<caf::SRRecoParticle, T>>
 inline auto GetTrackShower(T const &part,
                            RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? GetTrackShower<true>(part)
-                                      : GetTrackShower<false>(part);
+  return (reco == RecoBranch::kSPINE)
+             ? GetTrackShower<RecoBranch::kSPINE>(part)
+             : GetTrackShower<RecoBranch::kPandora>(part);
 }
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::StandardRecord, T>>
 inline auto const &GetInteractions(T const &sr) {
-  if constexpr (isSPINE) {
+  if constexpr (RB == RecoBranch::kSPINE) {
     return sr.common.ixn.dlp;
   }
   return sr.common.ixn.pandora;
@@ -98,14 +99,15 @@ inline auto const &GetInteractions(T const &sr) {
 template <typename T, typename C = Proxyable_t<caf::StandardRecord, T>>
 inline auto const &GetInteractions(T const &sr,
                                    RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? GetInteractions<true>(sr)
-                                      : GetInteractions<false>(sr);
+  return (reco == RecoBranch::kSPINE)
+             ? GetInteractions<RecoBranch::kSPINE>(sr)
+             : GetInteractions<RecoBranch::kPandora>(sr);
 }
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto const &GetRecoParticles(T const &ixn) {
-  if constexpr (isSPINE) {
+  if constexpr (RB == RecoBranch::kSPINE) {
     return ixn.part.dlp;
   }
   return ixn.part.pandora;
@@ -114,18 +116,19 @@ inline auto const &GetRecoParticles(T const &ixn) {
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto const &GetRecoParticles(T const &ixn,
                                     RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? GetRecoParticles<true>(ixn)
-                                      : GetRecoParticles<false>(ixn);
+  return (reco == RecoBranch::kSPINE)
+             ? GetRecoParticles<RecoBranch::kSPINE>(ixn)
+             : GetRecoParticles<RecoBranch::kPandora>(ixn);
 }
 
 // the auto return type here lets the compiler figure out whether to return a
 //  caf::SRRecoParticle * or a caf::SRRecoParticleProxy * for a given
 //  instantiation
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto const *GetLongestParticle(T const &ixn) {
 
-  auto const &parts = GetRecoParticles<isSPINE>(ixn);
+  auto const &parts = GetRecoParticles<RB>(ixn);
 
   double longest = std::numeric_limits<double>::lowest();
   size_t longest_idx = std::numeric_limits<size_t>::max();
@@ -148,8 +151,9 @@ inline auto const *GetLongestParticle(T const &ixn) {
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto const *GetLongestParticle(T const &ixn,
                                       RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? GetLongestParticle<true>(ixn)
-                                      : GetLongestParticle<false>(ixn);
+  return (reco == RecoBranch::kSPINE)
+             ? GetLongestParticle<RecoBranch::kSPINE>(ixn)
+             : GetLongestParticle<RecoBranch::kPandora>(ixn);
 }
 
 template <typename T, typename C = Proxyable_t<caf::SRRecoParticle, T>>
@@ -157,11 +161,11 @@ inline bool IsPrimaryWithPDG(T const &part, std::set<int> const &pdgs) {
   return (part.primary == 1) && pdgs.count(part.pdg);
 }
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRInteraction, T>>
 inline int CountPrimariesWithPDG(T const &ixn, std::set<int> const &pdgs) {
 
-  auto const &parts = GetRecoParticles<isSPINE>(ixn);
+  auto const &parts = GetRecoParticles<RB>(ixn);
 
   int n = 0;
   for (auto const &part : parts) {
@@ -173,8 +177,9 @@ inline int CountPrimariesWithPDG(T const &ixn, std::set<int> const &pdgs) {
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline int CountPrimariesWithPDG(T const &ixn, std::set<int> const &pdgs,
                                  RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? CountPrimariesWithPDG<true>(ixn, pdgs)
-                                      : CountPrimariesWithPDG<false>(ixn, pdgs);
+  return (reco == RecoBranch::kSPINE)
+             ? CountPrimariesWithPDG<RecoBranch::kSPINE>(ixn, pdgs)
+             : CountPrimariesWithPDG<RecoBranch::kPandora>(ixn, pdgs);
 }
 
 /// single pdg override
@@ -182,14 +187,14 @@ template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline int CountPrimariesWithPDG(T const &ixn, int pdg,
                                  RecoBranch reco = RecoBranch::kSPINE) {
   return (reco == RecoBranch::kSPINE)
-             ? CountPrimariesWithPDG<true>(ixn, {pdg})
-             : CountPrimariesWithPDG<false>(ixn, {pdg});
+             ? CountPrimariesWithPDG<RecoBranch::kSPINE>(ixn, {pdg})
+             : CountPrimariesWithPDG<RecoBranch::kPandora>(ixn, {pdg});
 }
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto GetFirstPrimaryWithPDG(T const &ixn, std::set<int> const &pdgs) {
-  auto const &parts = GetRecoParticles<isSPINE>(ixn);
+  auto const &parts = GetRecoParticles<RB>(ixn);
 
   for (auto const &part : parts) {
     if (IsPrimaryWithPDG(part, pdgs)) {
@@ -206,32 +211,32 @@ template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto GetFirstPrimaryWithPDG(T const &ixn, std::set<int> const &pdgs,
                                    RecoBranch reco = RecoBranch::kSPINE) {
   return (reco == RecoBranch::kSPINE)
-             ? GetFirstPrimaryWithPDG<true>(ixn, pdgs)
-             : GetFirstPrimaryWithPDG<false>(ixn, pdgs);
+             ? GetFirstPrimaryWithPDG<RecoBranch::kSPINE>(ixn, pdgs)
+             : GetFirstPrimaryWithPDG<RecoBranch::kPandora>(ixn, pdgs);
 }
 
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto GetFirstPrimaryWithPDG(T const &ixn, int pdg,
                                    RecoBranch reco = RecoBranch::kSPINE) {
   return (reco == RecoBranch::kSPINE)
-             ? GetFirstPrimaryWithPDG<true>(ixn, {pdg})
-             : GetFirstPrimaryWithPDG<false>(ixn, {pdg});
+             ? GetFirstPrimaryWithPDG<RecoBranch::kSPINE>(ixn, {pdg})
+             : GetFirstPrimaryWithPDG<RecoBranch::kPandora>(ixn, {pdg});
 }
 
 constexpr bool kPrimary = true;
 constexpr bool kAllParticles = false;
 
-template <bool isSPINE, typename T,
+template <RecoBranch RB, typename T,
           typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto CountShowers(T const &ixn, bool only_primary) {
-  auto const &parts = GetRecoParticles<isSPINE>(ixn);
+  auto const &parts = GetRecoParticles<RB>(ixn);
 
   int NShowers = 0;
   for (auto const &part : parts) {
     if (only_primary && !part.primary) {
       continue;
     }
-    NShowers += (GetTrackShower<isSPINE>(part) == caf::kShower);
+    NShowers += (GetTrackShower<RB>(part) == caf::kShower);
   }
   return NShowers;
 }
@@ -239,8 +244,9 @@ inline auto CountShowers(T const &ixn, bool only_primary) {
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline auto CountShowers(T const &ixn, bool only_primary,
                          RecoBranch reco = RecoBranch::kSPINE) {
-  return (reco == RecoBranch::kSPINE) ? CountShowers<true>(ixn, only_primary)
-                                      : CountShowers<false>(ixn, only_primary);
+  return (reco == RecoBranch::kSPINE)
+             ? CountShowers<RecoBranch::kSPINE>(ixn, only_primary)
+             : CountShowers<RecoBranch::kPandora>(ixn, only_primary);
 }
 
 } // namespace ana

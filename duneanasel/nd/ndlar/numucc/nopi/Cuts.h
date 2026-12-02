@@ -14,8 +14,6 @@ namespace sel::beam::ndlar::numucc::nopi {
 constexpr double kCCnopiMuon_Minimum_Track_Length_cm = 18.0;
 constexpr double kCCnopiContainment_crop_cm = 5.0;
 
-constexpr bool kUseSPINE = true;
-
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
                                              double containment_crop_cm) {
@@ -27,7 +25,7 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
 
   for (const auto &part : ixn.part.dlp) {
     if ((part.primary != 1) || (std::abs(part.pdg) == 13) ||
-        (ana::GetTrackShower<kUseSPINE>(part) == caf::kShower)) {
+        (ana::GetTrackShower<ana::RecoBranch::kSPINE>(part) == caf::kShower)) {
       continue;
     }
 
@@ -51,7 +49,7 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool PrimaryMuonContained(T const &ixn, double containment_crop_cm) {
 
-  auto prim_muon = ana::GetFirstPrimaryWithPDG<kUseSPINE>(
+  auto prim_muon = ana::GetFirstPrimaryWithPDG<ana::RecoBranch::kSPINE>(
       ixn, {ana::pdg::kMuon, ana::pdg::kAMuon});
 
   if (!prim_muon) {
@@ -83,7 +81,8 @@ inline bool PrimaryMuonContained(T const &ixn, double containment_crop_cm) {
 // wrapper functions to preserve name/call signature for existing code
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool NoShowersInteractions(T const &ixn) {
-  return ana::CountShowers<kUseSPINE>(ixn, ana::kAllParticles) == 0;
+  return ana::CountShowers<ana::RecoBranch::kSPINE>(ixn, ana::kAllParticles) ==
+         0;
 }
 
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
@@ -100,7 +99,7 @@ inline bool PrimMuMinTrackLength(
 
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
 inline bool ProducesZeroPions(T const &ixn) {
-  return ana::CountPrimariesWithPDG<kUseSPINE>(
+  return ana::CountPrimariesWithPDG<ana::RecoBranch::kSPINE>(
              ixn, {ana::pdg::kPiPlus, ana::pdg::kPiMinus}) == 0;
 }
 
