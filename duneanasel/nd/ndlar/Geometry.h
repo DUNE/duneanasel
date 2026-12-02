@@ -65,19 +65,27 @@ inline const std::vector<std::vector<double>> TPC_CENTERS = {
     {323.7115, -66.8713, 865.7559},  {276.2885, -66.8713, 865.7559}};
 
 struct AABBCrop {
-  double xmin, xmax, ymin, ymax, zmin, zmax;
+  struct Crop {
+    double low, high;
+  };
+  Crop x, y, z;
 };
 
-AABBCrop MakeUniformCrop(double const &c) { return AABBCrop{c, c, c, c, c, c}; }
+AABBCrop MakeUniformCrop(double const &c) {
+  return AABBCrop{{c, c}, {c, c}, {c, c}};
+}
 
 struct AABB {
-  ROOT::Math::XYZPoint min, max;
+  ROOT::Math::XYZPoint low_corner, high_corner;
 
   bool CroppedContains(double const &x, double const &y, double const &z,
                        AABBCrop const &crop) const {
-    return ((x > (min.x() + crop.xmin)) && (x <= (max.x() - crop.xmax)) &&
-            (y > (min.y() + crop.ymin)) && (y <= (max.y() - crop.ymax)) &&
-            (z > (min.z() + crop.zmin)) && (z <= (max.z() - crop.zmax)));
+    return ((x > (low_corner.x() + crop.x.low)) &&
+            (x <= (high_corner.x() - crop.x.high)) &&
+            (y > (low_corner.y() + crop.y.low)) &&
+            (y <= (high_corner.y() - crop.y.high)) &&
+            (z > (low_corner.z() + crop.z.low)) &&
+            (z <= (high_corner.z() - crop.z.high)));
   }
 
   bool CroppedContains(ROOT::Math::XYZPoint const &xyz,
@@ -90,14 +98,16 @@ struct AABB {
   }
 
 #ifdef duneanasel_SRProxy_available
-  bool CroppedContains(caf::SRVector3DProxy const &xyz, AABBCrop const &crop) const {
+  bool CroppedContains(caf::SRVector3DProxy const &xyz,
+                       AABBCrop const &crop) const {
     return CroppedContains(xyz.x, xyz.y, xyz.z, crop);
   }
 #endif
 
   bool Contains(double const &x, double const &y, double const &z) const {
-    return ((x > min.x()) && (x <= max.x()) && (y > min.y()) &&
-            (y <= max.y()) && (z > min.z()) && (z <= max.z()));
+    return ((x > low_corner.x()) && (x <= high_corner.x()) &&
+            (y > low_corner.y()) && (y <= high_corner.y()) &&
+            (z > low_corner.z()) && (z <= high_corner.z()));
   }
 
   bool Contains(ROOT::Math::XYZPoint const &xyz) const {
@@ -111,12 +121,12 @@ struct AABB {
   double DistanceToClosestAAWall(double const &x, double const &y,
                                  double const &z) const {
     return std::min({
-        x - min.x(),
-        max.x() - x,
-        y - min.y(),
-        max.y() - y,
-        z - min.z(),
-        max.z() - z,
+        x - low_corner.x(),
+        high_corner.x() - x,
+        y - low_corner.y(),
+        high_corner.y() - y,
+        z - low_corner.z(),
+        high_corner.z() - z,
     });
   }
 
@@ -145,18 +155,16 @@ inline auto GetNDLArAABB() {
 }
 
 /// %brief Checks if a point is inside the cropped active volume box
-inline bool PointInNDLArCroppedActiveVolume(caf::SRVector3D const &xyz,
-                                            double const &x_high_crop = 0.0,
-                                            double const &x_low_crop = 0.0,
-                                            double const &y_high_crop = 0.0,
-                                            double const &y_low_crop = 0.0,
-                                            double const &z_high_crop = 0.0,
-                                            double const &z_low_crop = 0.0) {
+inline bool
+PointInNDLArCroppedActiveVolume(caf::SRVector3D const &xyz,
+                                std::array<double, 2> const &x_crops = {0, 0},
+                                std::array<double, 2> const &y_crops = {0, 0},
+                                std::array<double, 2> const &z_crops = {0, 0}) {
   static auto const NDLArAABB = GetNDLArAABB();
 
-  return NDLArAABB.CroppedContains(xyz, AABBCrop{x_low_crop, x_high_crop,
-                                                 y_low_crop, y_high_crop,
-                                                 z_low_crop, z_high_crop});
+  return NDLArAABB.CroppedContains(xyz, AABBCrop{{x_crops[0], x_crops[1]},
+                                                 {y_crops[0], y_crops[1]},
+                                                 {z_crops[0], z_crops[1]}});
 }
 
 /// %brief Checks if a point is inside any TPC volume with crops
@@ -168,7 +176,8 @@ inline bool PointInTPCCroppedVolume(caf::SRVector3D const &xyz,
 
   for (const auto &tpc : TPCAABBs) {
     if (tpc.CroppedContains(
-            xyz, AABBCrop{x_crop, x_crop, y_crop, y_crop, z_crop, z_crop})) {
+            xyz,
+            AABBCrop{{x_crop, x_crop}, {y_crop, y_crop}, {z_crop, z_crop}})) {
       return true;
     }
   }
@@ -177,34 +186,26 @@ inline bool PointInTPCCroppedVolume(caf::SRVector3D const &xyz,
 
 /// %brief Checks if a point is inside the union of the cropped active and
 /// individual TPC volumes
-inline bool
-PointInCroppedLArVolume(caf::SRVector3D const &xyz, double const &x_high_crop,
-                        double const &x_low_crop, double const &y_high_crop,
-                        double const &y_low_crop, double const &z_high_crop,
-                        double const &z_low_crop, double const &TPC_crop) {
+inline bool PointInCroppedLArVolume(caf::SRVector3D const &xyz,
+                                    std::array<double, 2> const &x_crops,
+                                    std::array<double, 2> const &y_crops,
+                                    std::array<double, 2> const &z_crops,
+                                    double const &TPC_crop) {
 
-  return PointInNDLArCroppedActiveVolume(xyz, x_high_crop, x_low_crop,
-                                         y_high_crop, y_low_crop, z_high_crop,
-                                         z_low_crop) &&
+  return PointInNDLArCroppedActiveVolume(xyz, x_crops, y_crops, z_crops) &&
          PointInTPCCroppedVolume(xyz, TPC_crop, TPC_crop, TPC_crop);
 }
 
 #ifdef duneanasel_SRProxy_available
+inline bool PointInCroppedLArVolume(caf::SRVector3DProxy const &xyz,
+                                    std::array<double, 2> const &x_crops,
+                                    std::array<double, 2> const &y_crops,
+                                    std::array<double, 2> const &z_crops,
+                                    double const &TPC_crop) {
 
-/// %brief Checks if a point is inside the union of the cropped active and
-/// individual TPC volumes
-inline bool
-PointInCroppedLArVolume(caf::SRVector3DProxy const &xyz,
-                        double const &x_high_crop, double const &x_low_crop,
-                        double const &y_high_crop, double const &y_low_crop,
-                        double const &z_high_crop, double const &z_low_crop,
-                        double const &TPC_crop) {
-
-  return PointInCroppedLArVolume(caf::SRVector3D{xyz.x, xyz.y, xyz.z},
-                                 x_high_crop, x_low_crop, y_high_crop,
-                                 y_low_crop, z_high_crop, z_low_crop, TPC_crop);
+  return PointInCroppedLArVolume(caf::SRVector3D{xyz.x, xyz.y, xyz.z}, x_crops,
+                                 y_crops, z_crops, TPC_crop);
 }
-
 #endif
 
 } // namespace ndlar
