@@ -19,8 +19,8 @@ struct Meta {
   } verinfo;
 
   struct {
-    // nonswap, nueswap, nutauswap
-    std::shared_ptr<std::array<double, 3>> swap_pot;
+    // nonswap, nueswap, nutauswap, nonswapbar, nueswapbar, nutauswapbar
+    std::shared_ptr<std::array<double, 6>> swap_pot;
     std::shared_ptr<int> nspills;
     std::shared_ptr<int> nrecoixn;
     std::shared_ptr<std::vector<std::vector<int>>> nrecoixn_cctopo;
@@ -56,7 +56,7 @@ struct Meta {
     verinfo.duneanasel = model->MakeField<std::string>("verinfo_duneanasel");
 
     processed.swap_pot =
-        model->MakeField<std::array<double, 3>>("processed_swap_pot");
+        model->MakeField<std::array<double, 6>>("processed_swap_pot");
     processed.nspills = model->MakeField<int>("processed_nspills");
     processed.nrecoixn = model->MakeField<int>("processed_nrecoixn");
     processed.nrecoixn_cctopo = model->MakeField<std::vector<std::vector<int>>>(

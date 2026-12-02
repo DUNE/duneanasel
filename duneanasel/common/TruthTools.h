@@ -1,5 +1,6 @@
 #include "duneanaobj/StandardRecord/SRInteraction.h"
 
+#include "duneanasel/common/pdg.h"
 #include "duneanasel/common/type_traits.h"
 
 namespace ana {
@@ -92,12 +93,13 @@ enum class CCTopo {
   kCC1Pim,
   kCCMultiPi,
   kCCOther,
+  kNC,
   kNoTruth
 };
 
 static std::vector<std::string> const CCTopologies = {
     "CC0Meson",  "CC1Pip",  "CC1Pi0", "CC1Pim",
-    "CCMultiPi", "CCOther", "NoTruth"};
+    "CCMultiPi", "CCOther", "NC",     "NoTruth"};
 
 template <typename T, typename C = Proxyable_t<caf::SRTrueInteraction, T>>
 inline CCTopo GetTrueCCTopology(T const *tixn) {
@@ -105,13 +107,16 @@ inline CCTopo GetTrueCCTopology(T const *tixn) {
   if (!tixn) {
     return CCTopo::kNoTruth;
   }
+  if (!tixn->iscc) {
+    return CCTopo::kNC;
+  }
 
   int lepton_number = 0;
   int npip = 0, npim = 0, npi0 = 0;
   // ignore low energy gammas as they may be from nuclear de-excitation
   int ngamma = 0, ngamma_lt10mev = 0;
   int nother = 0;
-  for (auto const &p : tixn-> prim) {
+  for (auto const &p : tixn->prim) {
     switch (p.pdg) {
     case 11:
       lepton_number++;
@@ -178,6 +183,27 @@ inline CCTopo GetTrueCCTopology(T const *tixn) {
   }
 
   return CCTopo::kCC0Meson;
+}
+
+enum swap_config { kNonSwap = 0, kNueSwap, kTauSwap };
+
+template <typename T, typename C = Proxyable_t<caf::SRTrueInteraction, T>>
+inline swap_config GetSwap(T const &tixn) {
+  if (tixn.pdgorig == tixn.pdg) {
+    return kNonSwap;
+  }
+  switch (std::abs(tixn.pdgorig)) {
+  case pdg::kNuE: {
+    return (std::abs(tixn.pdg) == pdg::kNuTau) ? kNueSwap : kTauSwap;
+    break;
+  }
+  case pdg::kNuMu: {
+    return (std::abs(tixn.pdg) == pdg::kNuTau) ? kTauSwap : kNueSwap;
+    break;
+  }
+  }
+
+  return kNonSwap;
 }
 
 } // namespace ana

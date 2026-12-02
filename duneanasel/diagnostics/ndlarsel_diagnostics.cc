@@ -27,18 +27,16 @@ int main(int argc, const char *argv[]) {
   auto cafTr = fin->Get<TTree>("cafTree");
   cafTr->SetBranchAddress("rec", &sr);
 
-  ana::SelectionDiagnostics ccinc_diags(
-      numucc::inc::sel_SPINE_containment,
-      ana::TruthCategories, {0});
+  ana::SelectionDiagnostics ccinc_diags(numucc::inc::sel_SPINE_containment,
+                                        ana::TruthCategories, {0});
 
   std::vector<std::string> cc0pi_categs;
-  for (int i = ana::numucc0pi::kNuMuCC0PiFV_ArgTarg;
-       i < ana::numucc0pi::kNTypes; ++i) {
-    cc0pi_categs.push_back(ana::numucc0pi::TruthInteractionTypeToString(i));
+  for (int i = ana::numucc::nopi::kSignal_NuMuCCNoPi_InFVAr;
+       i <= ana::numucc::nopi::kNoMatch; ++i) {
+    cc0pi_categs.push_back(ana::numucc::nopi::to_string(i));
   }
 
-  ana::SelectionDiagnostics cc0pi_diags(numucc::nopi::sel,
-                                        cc0pi_categs, {0});
+  ana::SelectionDiagnostics cc0pi_diags(numucc::nopi::sel, cc0pi_categs, {0});
 
   auto indetfv = [](caf::SRVector3D const &xyz) -> bool {
     return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
@@ -58,9 +56,8 @@ int main(int argc, const char *argv[]) {
 
       auto tcat = static_cast<int>(ana::GetTrueCategory(tixn, indetfv));
       ccinc_diags.ProcessTruth(tcat);
-
       cc0pi_diags.ProcessTruth(
-          ana::numucc0pi::TruthInteractionChecker(tixn, ixndetfv));
+          ana::numucc::nopi::GetTrueInteractionCategory(tixn, ixndetfv));
 
       truth_matches[tixn] = 0;
     }
@@ -77,11 +74,9 @@ int main(int argc, const char *argv[]) {
       ccinc_diags.ProcessReco(
           numucc::inc::sel_SPINE_containment.CutFailBits(ixn), tcat);
 
-      std::cout << numucc::inc::sel_SPINE_containment.CutReport(ixn) << std::endl;
-
       cc0pi_diags.ProcessReco(
           numucc::nopi::sel.CutFailBits(ixn),
-          ana::numucc0pi::TruthInteractionChecker(tixn, ixndetfv));
+          ana::numucc::nopi::GetTrueInteractionCategory(tixn, ixndetfv));
     }
 
     for (auto const &[_, n] : truth_matches) {

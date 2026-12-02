@@ -147,20 +147,6 @@ int main(int argc, const char *argv[]) {
                 << " knots for parameter: " << meta.syst.param_names->back()
                 << std::endl;
     }
-  } else { // fd files don't have global tree yet
-    auto metamodel = ROOT::RNTupleModel::Create();
-    auto fpot = metamodel->MakeField<double>("pot");
-    auto frun = metamodel->MakeField<int>("run");
-    auto fsubrun = metamodel->MakeField<int>("subrun");
-    auto meta_reader =
-        ROOT::RNTupleReader::Open(std::move(metamodel), "meta", input_file);
-
-    *meta.processed.swap_pot = {1, 0, 0};
-    for (const auto &i : *meta_reader) {
-      meta_reader->LoadEntry(i);
-      // should be able to separate swap from runnumber
-      meta.processed.swap_pot->at(0) += *fpot;
-    }
   }
 
   *meta.verinfo.duneanasel = DUNEANASEL_VERSION;
@@ -184,12 +170,26 @@ int main(int argc, const char *argv[]) {
 
   size_t filled = 0;
 
+  ana::swap_config swap = ana::kNonSwap;
+  bool matterlike = 0;
+
   for (const auto &i : *sr_reader) {
     sr_reader->LoadEntry(i);
     (*meta.processed.nspills)++;
 
     for (size_t tj = 0; tj < sr->mc.nu.size(); ++tj) {
       auto const *tixn = &sr->mc.nu.at(tj);
+
+      auto sc = ana::GetSwap(*tixn);
+
+      if (tj == 0) {
+        swap = sc;
+      } else if (swap != sc) {
+        throw std::runtime_error(
+            "Encountered mixed swap file. Cannot continue.");
+      }
+
+      matterlike -= std::signbit(tixn->pdgorig);
 
       auto tcat = static_cast<int>(
           ana::GetTrueCategory(tixn, det_sel.InDetTrueVtxVolume));
@@ -261,7 +261,26 @@ int main(int argc, const char *argv[]) {
 
   if (det == nd_lar) {
     // broken in inputs, mashed together here
-    *meta.processed.swap_pot = {*meta.processed.nspills * 1E14, 0, 0};
+    *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
+    meta.processed.swap_pot->at((matterlike < 0) ? 0 : 3) =
+        *meta.processed.nspills * 1E14;
+  } else {
+    auto metamodel = ROOT::RNTupleModel::Create();
+    auto fpot = metamodel->MakeField<double>("pot");
+    auto frun = metamodel->MakeField<int>("run");
+    auto fsubrun = metamodel->MakeField<int>("subrun");
+    auto meta_reader =
+        ROOT::RNTupleReader::Open(std::move(metamodel), "meta", input_file);
+
+    *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
+
+    size_t potidx = int(swap) + ((matterlike < 0) ? 0 : 3);
+
+    for (const auto &i : *meta_reader) {
+      meta_reader->LoadEntry(i);
+      // should be able to separate swap from runnumber
+      meta.processed.swap_pot->at(potidx) += *fpot;
+    }
   }
 
   meta_tuple->Fill();
