@@ -78,6 +78,9 @@ namespace FDVD = fd1x8x6;
 namespace FD1 = FDVD;
 
 namespace fd1x2x6 {
+
+enum Sample { kRejected = 0, kNuMuCCLike, kNuECCLike, kNCLike };
+
 // from CVN training, here:
 //
 // https://github.com/DUNE/dunereco/blob/ff92d1bc966c6e3cf7db1a434c8a723e74b0712c/dunereco/CVN/art/CVNZlibMaker_module.cc#L295

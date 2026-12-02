@@ -1,6 +1,8 @@
 #pragma once
 
 namespace ana::pdg {
+  constexpr int kElectron = 11;
+  constexpr int kPositron = -11;
   constexpr int kMuon = 13;
   constexpr int kAMuon = -13;
 
