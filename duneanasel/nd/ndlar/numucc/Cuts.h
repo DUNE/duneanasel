@@ -40,7 +40,7 @@ template <typename T, typename C = Proxyable_t<caf::SRRecoParticle, T>>
 inline bool PartcleStartContained(T const &part, double uniform_crop_cm) {
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
-  static auto const wall_crop = geo::ndlar::MakeUniformCrop(uniform_crop_cm);
+  static auto const wall_crop = geo::MakeUniformCrop(uniform_crop_cm);
 
   return NDLArAABB.CroppedContains(part.start, wall_crop);
 }
@@ -51,9 +51,9 @@ inline bool PartcleEscapesDownstream(T const &part, double uniform_crop_cm) {
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
   // makes the end of the z box 1km downstream
   static auto const no_z_hi_crop =
-      geo::ndlar::AABBCrop{{uniform_crop_cm, uniform_crop_cm},
-                           {uniform_crop_cm, uniform_crop_cm},
-                           {uniform_crop_cm, -1E5}};
+      geo::AABBCrop{{uniform_crop_cm, uniform_crop_cm},
+                    {uniform_crop_cm, uniform_crop_cm},
+                    {uniform_crop_cm, -1E5}};
 
   return NDLArAABB.CroppedContains(part.end, no_z_hi_crop);
 }

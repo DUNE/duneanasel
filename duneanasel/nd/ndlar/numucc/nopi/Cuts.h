@@ -41,9 +41,9 @@ inline bool NonPrimaryNonMuonTracksContained(T const &ixn,
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
   return NDLArAABB.CroppedContains(
-             min, geo::ndlar::MakeUniformCrop(containment_crop_cm)) &&
+             min, geo::MakeUniformCrop(containment_crop_cm)) &&
          NDLArAABB.CroppedContains(
-             max, geo::ndlar::MakeUniformCrop(containment_crop_cm));
+             max, geo::MakeUniformCrop(containment_crop_cm));
 }
 
 template <typename T, typename C = Proxyable_t<caf::SRInteraction, T>>
@@ -69,12 +69,12 @@ inline bool PrimaryMuonContained(T const &ixn, double containment_crop_cm) {
 
   static auto const NDLArAABB = geo::ndlar::GetNDLArAABB();
   // makes the end of the z box 1km downstream
-  auto const no_z_hi_crop = geo::ndlar::AABBCrop{
+  auto const no_z_hi_crop = geo::AABBCrop{
       containment_crop_cm, containment_crop_cm, containment_crop_cm,
       containment_crop_cm, containment_crop_cm, -1E5};
 
   return NDLArAABB.CroppedContains(
-             min, geo::ndlar::MakeUniformCrop(containment_crop_cm)) &&
+             min, geo::MakeUniformCrop(containment_crop_cm)) &&
          NDLArAABB.CroppedContains(max, no_z_hi_crop);
 }
 
