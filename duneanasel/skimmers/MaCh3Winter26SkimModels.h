@@ -92,9 +92,7 @@ struct Event {
     std::shared_ptr<int> sample;
     std::shared_ptr<ROOT::Math::XYZPoint> vtx_pos_cm;
     std::shared_ptr<double> enu_GeV;
-    std::shared_ptr<double> mu_e_GeV;
-    std::shared_ptr<double> shower_e_GeV;
-    std::shared_ptr<double> sum_hadtrack_e_GeV;
+    std::shared_ptr<double> elep_GeV;
   } reco;
 
   struct {
@@ -119,9 +117,7 @@ struct Event {
     reco.sample = model->MakeField<int>("sample");
     reco.vtx_pos_cm = model->MakeField<ROOT::Math::XYZPoint>("vtx_pos_cm");
     reco.enu_GeV = model->MakeField<double>("enu_rec_GeV");
-    reco.mu_e_GeV = model->MakeField<double>("mu_e_GeV");
-    reco.shower_e_GeV = model->MakeField<double>("shower_e_GeV");
-    reco.sum_hadtrack_e_GeV = model->MakeField<double>("sum_hadtrack_e_GeV");
+    reco.elep_GeV = model->MakeField<double>("elep_GeV");
 
     truth.category = model->MakeField<int>("true_category");
     truth.cctopology = model->MakeField<int>("true_cctopology");

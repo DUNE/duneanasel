@@ -7,6 +7,7 @@
 #include "duneanasel/common/SampleSelection.h"
 #include "duneanasel/common/TruthTools.h"
 
+#include "duneanasel/fd/beam/Observables.h"
 #include "duneanasel/fd/beam/Samples.h"
 
 #include "duneanasel/nd/ndlar/numucc/Samples.h"
@@ -27,20 +28,46 @@ struct DetSel {
   std::string name;
   ana::RecoBranch reco_stack;
   std::function<bool(caf::SRVector3D const &)> InDetTrueVtxVolume;
+  std::function<std::tuple<double, double>(caf::SRInteraction const &, int)>
+      obs;
   ana::SampleSelection sampsel;
 };
 
-DetSel NDLAr{"NDLAr", ana::RecoBranch::kSPINE,
-             [](caf::SRVector3D const &xyz) -> bool {
-               return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
-             },
-             sel::beam::ndlar::numucc::GetSample};
+DetSel NDLAr{
+    "NDLAr", ana::RecoBranch::kSPINE,
+    [](caf::SRVector3D const &xyz) -> bool {
+      return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
+    },
+    [](caf::SRInteraction const &ixn, int) -> std::tuple<double, double> {
+      double enu = 0, elep = 0;
+      for (auto const &part :
+           ana::GetRecoParticles<ana::RecoBranch::kSPINE>(ixn)) {
+        auto trk_shw = ana::GetTrackShower<ana::RecoBranch::kSPINE>(part);
+        if (trk_shw == caf::kTrack) {
+          if (part.primary && (part.pdg == 13)) {
+            elep = part.E;
+            enu += elep;
+          } else {
+            enu += part.E;
+          }
+        } else if (trk_shw == caf::kShower) {
+          enu += part.E;
+        }
+      }
+      return {enu, elep};
+    },
+    sel::beam::ndlar::numucc::GetSample};
 
 DetSel FDHD{"FDHD", ana::RecoBranch::kPandora,
             [](caf::SRVector3D const &xyz) -> bool {
               return sel::beam::FDHD::InFV(xyz.x, xyz.y, xyz.z);
             },
-            sel::beam::fd1x2x6::GetSample};
+            [](caf::SRInteraction const &ixn,
+               int sample) -> std::tuple<double, double> {
+              return {proj::beam::FDHD::ENuReco(ixn, sample),
+                      proj::beam::FDHD::ELepReco(ixn, sample)};
+            },
+            sel::beam::FDHD::GetSample};
 
 enum Detector { nd_lar = 0, fd_hd, fd_vd };
 Detector GetDetector(caf::StandardRecord const &sr) {
@@ -56,8 +83,8 @@ Detector GetDetector(caf::StandardRecord const &sr) {
   throw std::runtime_error("No valid detector information found in sr.meta");
 }
 
-DetSel &GetDetectorSelection(caf::StandardRecord const &sr) {
-  switch (GetDetector(sr)) {
+DetSel &GetDetectorSelection(Detector d) {
+  switch (d) {
   case nd_lar:
     return NDLAr;
   case fd_hd:
@@ -74,7 +101,8 @@ int main(int argc, const char *argv[]) {
   mach3winter26::Meta meta;
   mach3winter26::Event event;
 
-  std::string const output_file = argv[1];
+  std::string output_file = argv[1];
+  std::string input_file = argv[2];
 
   std::unique_ptr<TFile> outf =
       std::make_unique<TFile>(output_file.c_str(), "RECREATE");
@@ -84,22 +112,57 @@ int main(int argc, const char *argv[]) {
   auto ixn_tuple =
       ROOT::RNTupleWriter::Append(std::move(event.model), "event", *outf);
 
-  std::string const input_file = argv[2];
-
   auto sr_model = ROOT::RNTupleModel::Create();
   auto sr = sr_model->MakeField<caf::StandardRecord>("rec");
   auto sr_reader =
       ROOT::RNTupleReader::Open(std::move(sr_model), "cafRNTuple", input_file);
 
-  auto global_model = ROOT::RNTupleModel::Create();
-  auto gl = global_model->MakeField<caf::SRGlobal>("global");
-  auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model),
-                                                 "globalRNTuple", input_file);
-  global_reader->LoadEntry(0);
-  gl->UpdateVersionInformation();
+  sr_reader->LoadEntry(0);
 
-  *meta.verinfo.duneanaobj_input = gl->first_version;
-  *meta.verinfo.duneanaobj_process = gl->latest_version;
+  auto det = GetDetector(*sr);
+  auto &det_sel = GetDetectorSelection(det);
+
+  if (det == nd_lar) {
+    auto global_model = ROOT::RNTupleModel::Create();
+    auto gl = global_model->MakeField<caf::SRGlobal>("global");
+    auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model),
+                                                   "globalRNTuple", input_file);
+    global_reader->LoadEntry(0);
+    gl->UpdateVersionInformation();
+
+    *meta.verinfo.duneanaobj_input = gl->first_version;
+    *meta.verinfo.duneanaobj_process = gl->latest_version;
+
+    for (auto const &xp : gl->wgts.xsec_params) {
+      meta.syst.param_names->push_back(xp.name);
+      meta.syst.param_knots->push_back(xp.vals);
+      std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
+                << " knots for parameter: " << meta.syst.param_names->back()
+                << std::endl;
+    }
+    for (auto const &xp : gl->wgts.flux_params) {
+      meta.syst.param_names->push_back(xp.name);
+      meta.syst.param_knots->push_back(xp.vals);
+      std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
+                << " knots for parameter: " << meta.syst.param_names->back()
+                << std::endl;
+    }
+  } else { // fd files don't have global tree yet
+    auto metamodel = ROOT::RNTupleModel::Create();
+    auto fpot = metamodel->MakeField<double>("pot");
+    auto frun = metamodel->MakeField<int>("run");
+    auto fsubrun = metamodel->MakeField<int>("subrun");
+    auto meta_reader =
+        ROOT::RNTupleReader::Open(std::move(metamodel), "meta", input_file);
+
+    *meta.processed.swap_pot = {1, 0, 0};
+    for (const auto &i : *meta_reader) {
+      meta_reader->LoadEntry(i);
+      // should be able to separate swap from runnumber
+      meta.processed.swap_pot->at(0) += *fpot;
+    }
+  }
+
   *meta.verinfo.duneanasel = DUNEANASEL_VERSION;
 
   *meta.truth.categories = ana::TruthCategories;
@@ -114,23 +177,6 @@ int main(int argc, const char *argv[]) {
       ana::TruthCategories.size(),
       std::vector<int>(ana::CCTopologies.size(), 0));
 
-  for (auto const &xp : gl->wgts.xsec_params) {
-    meta.syst.param_names->push_back(xp.name);
-    meta.syst.param_knots->push_back(xp.vals);
-    std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
-              << " knots for parameter: " << meta.syst.param_names->back()
-              << std::endl;
-  }
-  for (auto const &xp : gl->wgts.flux_params) {
-    meta.syst.param_names->push_back(xp.name);
-    meta.syst.param_knots->push_back(xp.vals);
-    std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
-              << " knots for parameter: " << meta.syst.param_names->back()
-              << std::endl;
-  }
-
-  sr_reader->LoadEntry(0);
-  auto &det_sel = GetDetectorSelection(*sr);
   *meta.det.name = det_sel.name;
 
   *meta.reco.path = ana::to_string(det_sel.reco_stack);
@@ -175,25 +221,9 @@ int main(int argc, const char *argv[]) {
       *event.sr_entry = i;
       *event.ixn_entry = ij;
       *event.reco.vtx_pos_cm = {ixn.vtx.x, ixn.vtx.y, ixn.vtx.z};
-      *event.reco.shower_e_GeV = 0;
-      *event.reco.sum_hadtrack_e_GeV = 0;
 
-      for (auto const &p : ana::GetRecoParticles(ixn, det_sel.reco_stack)) {
-        auto trk_shw = ana::GetTrackShower(p, det_sel.reco_stack);
-        if (trk_shw == caf::kTrack) {
-          if (p.primary && (p.pdg == 13)) {
-            *event.reco.mu_e_GeV = p.E;
-          } else {
-            *event.reco.sum_hadtrack_e_GeV += p.E;
-          }
-        } else if (trk_shw == caf::kShower) {
-          *event.reco.shower_e_GeV += p.E;
-        }
-      }
-
-      *event.reco.enu_GeV =
-          (*event.reco.shower_e_GeV + *event.reco.sum_hadtrack_e_GeV +
-           *event.reco.mu_e_GeV);
+      std::tie(*event.reco.enu_GeV, *event.reco.elep_GeV) =
+          det_sel.obs(ixn, *event.reco.sample);
 
       *event.truth.is_cc = false;
       *event.truth.mode = 0;
@@ -222,24 +252,16 @@ int main(int argc, const char *argv[]) {
       ixn_tuple->Fill();
       filled++;
     }
-    if (i && !(i % 10)) {
-      std::cout << "processed " << i << " (" << filled << "/"
-                << *meta.processed.nrecoixn
-                << " skimmed events) spills from the input" << std::endl;
+    if (i && !(i % 100)) {
+      std::cout << "processed " << i << "/" << sr_reader->GetNEntries() << " ("
+                << filled << "/" << *meta.processed.nrecoixn
+                << " skimmed events kept) spills from the input" << std::endl;
     }
   }
 
-  switch (GetDetector(*sr)) {
-  case nd_lar:
+  if (det == nd_lar) {
     // broken in inputs, mashed together here
     *meta.processed.swap_pot = {*meta.processed.nspills * 1E14, 0, 0};
-    break;
-  case fd_hd:
-  case fd_vd: {
-    // should be able to read it out of the meta tree
-    *meta.processed.swap_pot = {1, 0, 0};
-    break;
-  }
   }
 
   meta_tuple->Fill();
