@@ -12,8 +12,12 @@
 
 #include "duneanasel/nd/ndlar/numucc/Samples.h"
 
+#include "TCanvas.h"
+#include "TColor.h"
 #include "TFile.h"
 #include "TH1D.h"
+#include "TStyle.h"
+#include "TLegend.h"
 #include "TTree.h"
 
 #include "ROOT/RNTupleProcessor.hxx"
@@ -101,8 +105,14 @@ int main(int argc, const char *argv[]) {
   mach3winter26::Meta meta;
   mach3winter26::Event event;
 
+  bool do_syst_hists = false;
   std::string output_file = argv[1];
   std::string input_file = argv[2];
+  if (output_file == "--syst-hists") {
+    output_file = argv[2];
+    input_file = argv[3];
+    do_syst_hists = true;
+  }
 
   std::unique_ptr<TFile> outf =
       std::make_unique<TFile>(output_file.c_str(), "RECREATE");
@@ -122,33 +132,64 @@ int main(int argc, const char *argv[]) {
   auto det = GetDetector(*sr);
   auto &det_sel = GetDetectorSelection(det);
 
-  if (det == nd_lar) {
-    auto global_model = ROOT::RNTupleModel::Create();
-    auto gl = global_model->MakeField<caf::SRGlobal>("global");
-    auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model),
-                                                   "globalRNTuple", input_file);
-    global_reader->LoadEntry(0);
-    gl->UpdateVersionInformation();
+  auto global_model = ROOT::RNTupleModel::Create();
+  auto gl = global_model->MakeField<caf::SRGlobal>("global");
+  auto global_reader = ROOT::RNTupleReader::Open(std::move(global_model),
+                                                 "globalRNTuple", input_file);
+  global_reader->LoadEntry(0);
+  gl->UpdateVersionInformation();
 
-    *meta.verinfo.duneanaobj_input = gl->first_version;
-    *meta.verinfo.duneanaobj_process = gl->latest_version;
+  *meta.verinfo.duneanaobj_input = gl->first_version;
+  *meta.verinfo.duneanaobj_process = gl->latest_version;
 
-    for (auto const &xp : gl->wgts.xsec_params) {
-      meta.syst.param_names->push_back(xp.name);
-      meta.syst.param_knots->push_back(xp.vals);
-      std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
-                << " knots for parameter: " << meta.syst.param_names->back()
-                << std::endl;
+  auto sanitze_pname = [](std::string pn) {
+    for (auto &c : pn) {
+      if (c == '_') {
+        c = '-';
+      }
     }
-    for (auto const &xp : gl->wgts.flux_params) {
-      meta.syst.param_names->push_back(xp.name);
-      meta.syst.param_knots->push_back(xp.vals);
-      std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
-                << " knots for parameter: " << meta.syst.param_names->back()
-                << std::endl;
-    }
+    return pn;
+  };
+
+  for (auto const &xp : gl->wgts.xsec_params) {
+    meta.syst.param_names->push_back(sanitze_pname(xp.name));
+    meta.syst.param_knots->push_back(xp.vals);
+    std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
+              << " knots for parameter: " << meta.syst.param_names->back()
+              << std::endl;
+  }
+  for (auto const &xp : gl->wgts.flux_params) {
+    meta.syst.param_names->push_back(sanitze_pname(xp.name));
+    meta.syst.param_knots->push_back(xp.vals);
+    std::cout << "Expecting to find " << meta.syst.param_knots->back().size()
+              << " knots for parameter: " << meta.syst.param_names->back()
+              << std::endl;
   }
 
+  std::vector<std::unique_ptr<TH1F>> nom_hists;
+  std::vector<std::vector<std::vector<std::unique_ptr<TH1F>>>> syst_hists;
+  std::vector<std::string> projections = {"enutrue", "enurec", "eleprec"};
+  if (do_syst_hists) {
+    TH1::SetDefaultSumw2();
+    for (auto const &proj : projections) {
+      syst_hists.emplace_back();
+      TDirectory *prdir = outf->mkdir(proj.c_str());
+      nom_hists.emplace_back(
+          new TH1F("nom", (std::string(";") + proj + ";").c_str(), 25, 0, 10));
+      nom_hists.back()->SetDirectory(prdir);
+      for (int pni = 0; pni < meta.syst.param_names->size(); ++pni) {
+        syst_hists.back().emplace_back();
+        TDirectory *padir =
+            prdir->mkdir(meta.syst.param_names->at(pni).c_str());
+        for (int pki = 0; pki < meta.syst.param_knots->at(pni).size(); ++pki) {
+          syst_hists.back().back().emplace_back(
+              new TH1F((std::string("k") + std::to_string(pki)).c_str(),
+                       (std::string(";") + proj + ";").c_str(), 25, 0, 10));
+          syst_hists.back().back().back()->SetDirectory(padir);
+        }
+      }
+    }
+  }
   *meta.verinfo.duneanasel = DUNEANASEL_VERSION;
 
   *meta.truth.categories = ana::TruthCategories;
@@ -249,6 +290,21 @@ int main(int argc, const char *argv[]) {
         }
       }
 
+      if (do_syst_hists) {
+        std::array<float, 3> evproj = {
+            *event.truth.enu_GeV, *event.reco.enu_GeV, *event.reco.elep_GeV};
+        for (size_t pi = 0; pi < evproj.size(); ++pi) {
+          nom_hists[pi]->Fill(evproj[pi]);
+          for (int pni = 0; pni < event.truth.param_responses->size(); ++pni) {
+            for (int pki = 0; pki < event.truth.param_responses->at(pni).size();
+                 ++pki) {
+              syst_hists[pi][pni][pki]->Fill(
+                  evproj[pi], event.truth.param_responses->at(pni)[pki]);
+            }
+          }
+        }
+      }
+
       ixn_tuple->Fill();
       filled++;
     }
@@ -265,22 +321,70 @@ int main(int argc, const char *argv[]) {
     meta.processed.swap_pot->at((matterlike < 0) ? 0 : 3) =
         *meta.processed.nspills * 1E14;
   } else {
-    auto metamodel = ROOT::RNTupleModel::Create();
-    auto fpot = metamodel->MakeField<double>("pot");
-    auto frun = metamodel->MakeField<int>("run");
-    auto fsubrun = metamodel->MakeField<int>("subrun");
-    auto meta_reader =
-        ROOT::RNTupleReader::Open(std::move(metamodel), "meta", input_file);
-
     *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
 
     size_t potidx = int(swap) + ((matterlike < 0) ? 0 : 3);
+    meta.processed.swap_pot->at(potidx) = 1E21;
+  }
 
-    for (const auto &i : *meta_reader) {
-      meta_reader->LoadEntry(i);
-      // should be able to separate swap from runnumber
-      meta.processed.swap_pot->at(potidx) += *fpot;
+  if (do_syst_hists) {
+    gStyle->SetOptStat(false);
+    TCanvas c1("c1", "");
+    c1.Print("syst_hists.pdf[");
+
+    std::vector<int> color_wheel;
+    for (auto const &RGB : std::vector<std::array<double, 3>>{
+             {18, 90, 86},
+             {35, 143, 157},
+             {157, 204, 239},
+             {255, 185, 84},
+             {233, 76, 31},
+             {160, 24, 19},
+         }) {
+      color_wheel.push_back(TColor::GetFreeColorIndex());
+      new TColor(color_wheel.back(), RGB[0] / 255., RGB[1] / 255.,
+                 RGB[2] / 255.);
     }
+
+    for (size_t pi = 0; pi < nom_hists.size(); ++pi) {
+      for (int pni = 0; pni < meta.syst.param_names->size(); ++pni) {
+        TCanvas c2("c2", "");
+
+        auto legend = new TLegend(0.45, 0.5, 0.89, 0.89);
+        legend->SetBorderSize(0);
+
+        nom_hists[pi]->SetLineColor(kBlack);
+        nom_hists[pi]->SetTitle(meta.syst.param_names->at(pni).c_str());
+        nom_hists[pi]->Draw("EHIST");
+
+        legend->AddEntry(nom_hists[pi].get(), "Unweighted", "l");
+
+        double hmax =
+            nom_hists[pi]->GetBinContent(nom_hists[pi]->GetMaximumBin());
+        for (int pki = 0; pki < meta.syst.param_knots->at(pni).size(); ++pki) {
+          syst_hists[pi][pni][pki]->SetLineColor(
+              color_wheel[pki % color_wheel.size()]);
+          syst_hists[pi][pni][pki]->SetLineStyle(2);
+          syst_hists[pi][pni][pki]->SetLineWidth(2);
+          syst_hists[pi][pni][pki]->Draw("EHIST SAME");
+          legend->AddEntry(
+              syst_hists[pi][pni][pki].get(),
+              (std::string("Weighted to knot ") + std::to_string(pki)).c_str(),
+              "l");
+
+          hmax = std::max(hmax, syst_hists[pi][pni][pki]->GetBinContent(
+                                    syst_hists[pi][pni][pki]->GetMaximumBin()));
+        }
+        nom_hists[pi]->GetYaxis()->SetRangeUser(0, hmax * 1.1);
+        nom_hists[pi]->SetMarkerStyle(20);
+        nom_hists[pi]->SetMarkerSize(1);
+        nom_hists[pi]->Draw("*SAME");
+        legend->Draw();
+
+        c2.Print("syst_hists.pdf");
+      }
+    }
+    c1.Print("syst_hists.pdf]");
   }
 
   meta_tuple->Fill();
