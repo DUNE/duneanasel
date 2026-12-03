@@ -16,8 +16,8 @@
 #include "TColor.h"
 #include "TFile.h"
 #include "TH1D.h"
-#include "TStyle.h"
 #include "TLegend.h"
+#include "TStyle.h"
 #include "TTree.h"
 
 #include "ROOT/RNTupleProcessor.hxx"
@@ -324,7 +324,12 @@ int main(int argc, const char *argv[]) {
     *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
 
     size_t potidx = int(swap) + ((matterlike < 0) ? 0 : 3);
-    meta.processed.swap_pot->at(potidx) = 1E21;
+
+    //empirical PPS when its not saved correctly to the file.
+    std::array<double, 6> hardcoded_pps = {1.8E18, 1, 1, 1, 1, 1};
+
+    meta.processed.swap_pot->at(potidx) =
+        *meta.processed.nspills * hardcoded_pps[potidx];
   }
 
   if (do_syst_hists) {
