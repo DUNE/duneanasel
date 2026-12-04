@@ -29,21 +29,11 @@ int main(int argc, const char *argv[]) {
 
   ana::SelectionDiagnostics ccinc_diags(numucc::inc::sel_SPINE_containment,
                                         ana::TruthCategories, {0});
-
-  std::vector<std::string> cc0pi_categs;
-  for (int i = ana::numucc::nopi::kSignal_NuMuCCNoPi_InFVAr;
-       i <= ana::numucc::nopi::kNoMatch; ++i) {
-    cc0pi_categs.push_back(ana::numucc::nopi::to_string(i));
-  }
-
-  ana::SelectionDiagnostics cc0pi_diags(numucc::nopi::sel, cc0pi_categs, {0});
+  ana::SelectionDiagnostics cc0pi_diags(
+      numucc::nopi::sel, ana::numucc::nopi::TruthCategories, {0});
 
   auto indetfv = [](caf::SRVector3D const &xyz) -> bool {
     return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
-  };
-
-  auto ixndetfv = [&](const caf::SRTrueInteraction *ixn) -> bool {
-    return indetfv(ixn->vtx);
   };
 
   for (int i = 0; i < cafTr->GetEntries(); ++i) {
@@ -57,7 +47,7 @@ int main(int argc, const char *argv[]) {
       auto tcat = static_cast<int>(ana::GetTrueCategory(tixn, indetfv));
       ccinc_diags.ProcessTruth(tcat);
       cc0pi_diags.ProcessTruth(
-          ana::numucc::nopi::GetTrueInteractionCategory(tixn, ixndetfv));
+          ana::numucc::nopi::GetTrueInteractionCategory(tixn, indetfv));
 
       truth_matches[tixn] = 0;
     }
@@ -76,7 +66,7 @@ int main(int argc, const char *argv[]) {
 
       cc0pi_diags.ProcessReco(
           numucc::nopi::sel.CutFailBits(ixn),
-          ana::numucc::nopi::GetTrueInteractionCategory(tixn, ixndetfv));
+          ana::numucc::nopi::GetTrueInteractionCategory(tixn, indetfv));
     }
 
     for (auto const &[_, n] : truth_matches) {

@@ -36,16 +36,24 @@ inline std::string const to_string(int ti) {
   }
 }
 #undef X
+
+#define X(a, b) b,
+
+static std::vector<std::string> const TruthCategories = {
+LIST_OF_VARIABLES
+};
+
+#undef X
 #undef LIST_OF_VARIABLES
 
 template <typename T, typename C = Proxyable_t<caf::SRTrueInteraction, T>>
 inline int GetTrueInteractionCategory(
     T const *tixn,
-    std::function<bool(const caf::SRTrueInteraction *)> const &InFVTrue) {
+    std::function<bool(caf::SRVector3D const &)> const &InFVTrue) {
   if (!tixn) {
     return kNoMatch;
   }
-  if (!InFVTrue(tixn)) {
+  if (!InFVTrue(tixn->vtx)) {
     return ((std::abs(tixn->pdg) == 14) && tixn->iscc)
                ? kBkg_NuMuNuMuBarCC_Entering
                : kBkg_Other_Entering;
