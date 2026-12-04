@@ -11,6 +11,9 @@
 #include "duneanasel/fd/beam/Samples.h"
 
 #include "duneanasel/nd/ndlar/numucc/Samples.h"
+#include "duneanasel/nd/ndlar/numucc/nopi/TruthTools.h"
+
+#include "duneanasel/diagnostics/SelectionDiagnostics.h"
 
 #include "TCanvas.h"
 #include "TColor.h"
@@ -34,11 +37,14 @@ struct DetSel {
   std::function<bool(caf::SRVector3D const &)> InDetTrueVtxVolume;
   std::function<std::tuple<double, double>(caf::SRInteraction const &, int)>
       obs;
+
+  std::vector<ana::SelectionDiagnostics> seldiags;
   ana::SampleSelection sampsel;
 };
 
 DetSel NDLAr{
-    "NDLAr", ana::RecoBranch::kSPINE,
+    "NDLAr",
+    ana::RecoBranch::kSPINE,
     [](caf::SRVector3D const &xyz) -> bool {
       return geo::ndlar::PointInNDLArCroppedActiveVolume(xyz);
     },
@@ -60,9 +66,19 @@ DetSel NDLAr{
       }
       return {enu, elep};
     },
+    {
+        ana::SelectionDiagnostics{
+            sel::beam::ndlar::numucc::inc::sel_SPINE_containment,
+            ana::TruthCategories,
+            {0}},
+        ana::SelectionDiagnostics{sel::beam::ndlar::numucc::nopi::sel,
+                                  ana::numucc::nopi::TruthCategories,
+                                  {0}},
+    },
     sel::beam::ndlar::numucc::GetSample};
 
-DetSel FDHD{"FDHD", ana::RecoBranch::kPandora,
+DetSel FDHD{"FDHD",
+            ana::RecoBranch::kPandora,
             [](caf::SRVector3D const &xyz) -> bool {
               return sel::beam::FDHD::InFV(xyz.x, xyz.y, xyz.z);
             },
@@ -70,6 +86,12 @@ DetSel FDHD{"FDHD", ana::RecoBranch::kPandora,
                int sample) -> std::tuple<double, double> {
               return {proj::beam::FDHD::ENuReco(ixn, sample),
                       proj::beam::FDHD::ELepReco(ixn, sample)};
+            },
+            {
+                ana::SelectionDiagnostics{
+                    sel::beam::FDHD::sel_numucc, ana::TruthCategories, {0}},
+                ana::SelectionDiagnostics{
+                    sel::beam::FDHD::sel_nuecc, ana::TruthCategories, {2}},
             },
             sel::beam::FDHD::GetSample};
 
@@ -214,6 +236,7 @@ int main(int argc, const char *argv[]) {
   ana::swap_config swap = ana::kNonSwap;
   bool matterlike = 0;
 
+  std::cout << std::endl;
   for (const auto &i : *sr_reader) {
     sr_reader->LoadEntry(i);
     (*meta.processed.nspills)++;
@@ -237,6 +260,17 @@ int main(int argc, const char *argv[]) {
       auto tcctopo = static_cast<int>(ana::GetTrueCCTopology(tixn));
 
       meta.truth.nixn_cctopo->at(tcat)[tcctopo]++;
+
+      if (det == nd_lar) {
+        det_sel.seldiags[0].ProcessTruth(tcat);
+        det_sel.seldiags[1].ProcessTruth(
+            ana::numucc::nopi::GetTrueInteractionCategory(
+                tixn, det_sel.InDetTrueVtxVolume));
+
+      } else {
+        det_sel.seldiags[0].ProcessTruth(tcat);
+        det_sel.seldiags[1].ProcessTruth(tcat);
+      }
     }
 
     auto const &ixns = ana::GetInteractions(*sr, det_sel.reco_stack);
@@ -254,6 +288,20 @@ int main(int argc, const char *argv[]) {
           *event.truth.category)[*event.truth.cctopology]++;
 
       *event.reco.sample = det_sel.sampsel(ixn);
+
+      if (det == nd_lar) {
+        det_sel.seldiags[0].ProcessReco(
+            det_sel.sampsel.sels[0].CutFailBits(ixn), *event.truth.category);
+        det_sel.seldiags[1].ProcessReco(
+            det_sel.sampsel.sels[1].CutFailBits(ixn),
+            ana::numucc::nopi::GetTrueInteractionCategory(
+                tixn, det_sel.InDetTrueVtxVolume));
+      } else {
+        det_sel.seldiags[0].ProcessReco(
+            det_sel.sampsel.sels[0].CutFailBits(ixn), *event.truth.category);
+        det_sel.seldiags[1].ProcessReco(
+            det_sel.sampsel.sels[1].CutFailBits(ixn), *event.truth.category);
+      }
 
       if (!*event.reco.sample) {
         continue;
@@ -290,8 +338,8 @@ int main(int argc, const char *argv[]) {
         }
       }
 
-      if (do_syst_hists) {
-        std::array<float, 3> evproj = {
+      if (do_syst_hists && event.truth.param_responses->size()) {
+        std::array<double, 3> evproj = {
             *event.truth.enu_GeV, *event.reco.enu_GeV, *event.reco.elep_GeV};
         for (size_t pi = 0; pi < evproj.size(); ++pi) {
           nom_hists[pi]->Fill(evproj[pi]);
@@ -309,30 +357,46 @@ int main(int argc, const char *argv[]) {
       filled++;
     }
     if (i && !(i % 100)) {
-      std::cout << "processed " << i << "/" << sr_reader->GetNEntries() << " ("
-                << filled << "/" << *meta.processed.nrecoixn
-                << " skimmed events kept) spills from the input" << std::endl;
+      std::cout << "\rprocessed " << i << "/" << sr_reader->GetNEntries()
+                << " (" << filled << "/" << *meta.processed.nrecoixn
+                << " skimmed events kept) spills from the input" << std::flush;
     }
   }
 
+  std::cout << "\rprocessed " << sr_reader->GetNEntries() << "/"
+            << sr_reader->GetNEntries() << " (" << filled << "/"
+            << *meta.processed.nrecoixn
+            << " skimmed events kept) spills from the input" << std::endl;
+
+  for (auto const &seld : det_sel.seldiags) {
+    std::cout << seld.Report() << std::endl;
+  }
+
+  double pot = 0;
   if (det == nd_lar) {
     // broken in inputs, mashed together here
     *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
-    meta.processed.swap_pot->at((matterlike < 0) ? 0 : 3) =
-        *meta.processed.nspills * 1E14;
+    pot = *meta.processed.nspills * 1E14;
+    meta.processed.swap_pot->at((matterlike > 0) ? 0 : 3) = pot;
+
   } else {
     *meta.processed.swap_pot = {0, 0, 0, 0, 0, 0};
 
-    size_t potidx = int(swap) + ((matterlike < 0) ? 0 : 3);
+    size_t potidx = int(swap) + ((matterlike > 0) ? 0 : 3);
 
     // empirical PPS when its not saved correctly to the file.
     std::array<double, 6> hardcoded_pps = {1.8E18, 1.7E18, 4.9e+18, 1, 1, 1};
-
-    meta.processed.swap_pot->at(potidx) =
-        *meta.processed.nspills * hardcoded_pps[potidx] * (1.13 / 40.0);
+    pot = *meta.processed.nspills * hardcoded_pps[potidx] * (1.13 / 40.0);
+    meta.processed.swap_pot->at(potidx) = pot;
   }
 
   if (do_syst_hists) {
+
+    const double POT120 = 1.1e21;
+    const double exp_7yr = POT120 * 7;
+
+    std::cout << "POT Scale: " << exp_7yr / pot << std::endl;
+
     gStyle->SetOptStat(false);
     TCanvas c1("c1", "");
     c1.Print("syst_hists.pdf[");
@@ -352,6 +416,7 @@ int main(int argc, const char *argv[]) {
     }
 
     for (size_t pi = 0; pi < nom_hists.size(); ++pi) {
+      nom_hists[pi]->Scale(exp_7yr / pot);
       for (int pni = 0; pni < meta.syst.param_names->size(); ++pni) {
         TCanvas c2("c2", "");
 
@@ -360,6 +425,7 @@ int main(int argc, const char *argv[]) {
 
         nom_hists[pi]->SetLineColor(kBlack);
         nom_hists[pi]->SetTitle(meta.syst.param_names->at(pni).c_str());
+        nom_hists[pi]->GetYaxis()->SetTitle("Event Rate for 7yr exposure.");
         nom_hists[pi]->Draw("EHIST");
 
         legend->AddEntry(nom_hists[pi].get(), "Unweighted", "l");
@@ -371,7 +437,8 @@ int main(int argc, const char *argv[]) {
               color_wheel[pki % color_wheel.size()]);
           syst_hists[pi][pni][pki]->SetLineStyle(2);
           syst_hists[pi][pni][pki]->SetLineWidth(2);
-          syst_hists[pi][pni][pki]->Draw("EHIST SAME");
+          syst_hists[pi][pni][pki]->Scale(exp_7yr / pot);
+          syst_hists[pi][pni][pki]->Draw("HIST SAME");
           legend->AddEntry(
               syst_hists[pi][pni][pki].get(),
               (std::string("Weighted to knot ") + std::to_string(pki)).c_str(),

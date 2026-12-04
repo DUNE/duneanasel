@@ -54,7 +54,7 @@ struct SelectionDiagnostics {
     sel_category_events[truth_category] += !fail_bits;
   }
 
-  std::string Report() {
+  std::string Report() const {
 
     double nsigsel = 0, nbkgsel = 0, nsigtrue = 0, nsel = 0;
     for (size_t tc = 0; tc < truth_category_names.size(); ++tc) {
