@@ -325,11 +325,11 @@ int main(int argc, const char *argv[]) {
 
     size_t potidx = int(swap) + ((matterlike < 0) ? 0 : 3);
 
-    //empirical PPS when its not saved correctly to the file.
-    std::array<double, 6> hardcoded_pps = {1.8E18, 1, 1, 1, 1, 1};
+    // empirical PPS when its not saved correctly to the file.
+    std::array<double, 6> hardcoded_pps = {1.8E18, 1.7E18, 4.9e+18, 1, 1, 1};
 
     meta.processed.swap_pot->at(potidx) =
-        *meta.processed.nspills * hardcoded_pps[potidx];
+        *meta.processed.nspills * hardcoded_pps[potidx] * (1.13 / 40.0);
   }
 
   if (do_syst_hists) {
