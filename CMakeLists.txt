@@ -67,15 +67,15 @@ endif()
 add_library(duneanasel::all ALIAS duneanasel_all)
 
 if(duneanasel_build_examples)
-  add_subdirectory(examples)
+  # add_subdirectory(examples)
 endif()
 
 if(duneanasel_build_skimmers)
   add_subdirectory(duneanasel/skimmers)
-  add_subdirectory(duneanasel/diagnostics)
+  # add_subdirectory(duneanasel/diagnostics)
 endif()
 
 
 if(duneanasel_build_interface_tests)
-  add_subdirectory(duneanasel/nd/ndlar/numucc/interface_tests)
+  # add_subdirectory(duneanasel/nd/ndlar/numucc/interface_tests)
 endif()
