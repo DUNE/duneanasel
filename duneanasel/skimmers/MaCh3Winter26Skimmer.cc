@@ -346,8 +346,19 @@ int main(int argc, const char *argv[]) {
           for (int pni = 0; pni < event.truth.param_responses->size(); ++pni) {
             for (int pki = 0; pki < event.truth.param_responses->at(pni).size();
                  ++pki) {
-              syst_hists[pi][pni][pki]->Fill(
-                  evproj[pi], event.truth.param_responses->at(pni)[pki]);
+
+              double w = event.truth.param_responses->at(pni)[pki];
+              if ((w != 0) && !std::isnormal(w)) {
+                std::cout << "bad weight: " << w << " for knot " << pki
+                          << " of systematic: "
+                          << meta.syst.param_names->at(pni)
+                          << " on true category: "
+                          << ana::TruthCategories[*event.truth.category]
+                          << " at enu_true = " << *event.truth.enu_GeV
+                          << std::endl;
+                continue;
+              }
+              syst_hists[pi][pni][pki]->Fill(evproj[pi], w);
             }
           }
         }
